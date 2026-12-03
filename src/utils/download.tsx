@@ -63,12 +63,11 @@ export async function downloadSong(props: DownloadSongParams): Promise<void> {
   const toastId = toast.loading(render('loading'), { icon: false, closeButton: false, className: 'download-toast' });
 
   // 进度事件很密集，合并到下一帧再刷新通知
-  let scheduled = false;
+  let scheduled: number | undefined;
   const refresh = () => {
-    if (scheduled) return;
-    scheduled = true;
-    requestAnimationFrame(() => {
-      scheduled = false;
+    if (scheduled !== undefined) return;
+    scheduled = requestAnimationFrame(() => {
+      scheduled = undefined;
       toast.update(toastId, { render: render('loading') });
     });
   };
@@ -98,12 +97,14 @@ export async function downloadSong(props: DownloadSongParams): Promise<void> {
 
   const results = await Promise.all(FILES.map(fetchOne));
   const finish = (status: DownloadStatus) => {
+    // 最后一帧进度不能在完成后把通知改回下载中、覆盖自动关闭设置。
+    if (scheduled !== undefined) cancelAnimationFrame(scheduled);
     toast.update(toastId, {
       render: render(status),
       type: status === 'done' ? 'success' : 'error',
       isLoading: false,
       icon: false,
-      autoClose: status === 'done' ? 3000 : 5000,
+      autoClose: 5000,
     });
   };
 
