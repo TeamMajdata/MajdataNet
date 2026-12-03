@@ -74,9 +74,9 @@
   padding: 12px 14px;
 }
 
-/* 下载通知自带进度条和状态，不需要底部计时条 */
+/* 下载通知自带进度条和状态；隐藏计时条但保留动画，自动关闭依赖 animationend */
 .Toastify .download-toast .Toastify__progress-bar--wrp {
-  display: none;
+  visibility: hidden;
 }
 
 /* 服务器没给文件大小时的不确定进度：一段色条来回滑动 */
