@@ -1,5 +1,17 @@
 [
   {
+    "id": "kom6",
+    "type": "space",
+    "asset": "KINGOFMAIPPER",
+    "src": "/events/kom6.png",
+    "alt": "KOM6",
+    "title": "KOM6",
+    "category": 2,
+    "createDate": "2026-12-03T00:00:00+08:00",
+    "endDate": "2026-12-27T23:59:59.999+08:00",
+    "description": ""
+  },
+  {
     "id": "mrfc",
     "type": "space",
     "asset": "MRFC",
