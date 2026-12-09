@@ -48,11 +48,6 @@
     border-radius: var(--toastify-toast-bd-radius);
     margin-bottom: 0;
   }
-
-  .Toastify .Toastify__toast.download-toast {
-    width: 100%;
-    border-radius: 14px;
-  }
 }
 
 /* 顶部的通知（顶栏头像彩蛋）从顶栏下面开始，不盖住顶栏；手机和电脑一样 */
@@ -67,24 +62,12 @@
   margin-inline-end: 10px;
 }
 
-/* 下载通知是带进度和文件状态的卡片，保持固定宽度和圆角 */
-.Toastify .Toastify__toast.download-toast {
-  width: 360px;
-  border-radius: 14px;
-  padding: 12px 14px;
+/* 下载管理器里服务器没给文件大小时的不确定进度：一段色条来回滑动 */
+.download-progress-indeterminate {
+  animation: download-progress-slide 1.3s ease-in-out infinite;
 }
 
-/* 下载通知自带进度条和状态；隐藏计时条但保留动画，自动关闭依赖 animationend */
-.Toastify .download-toast .Toastify__progress-bar--wrp {
-  visibility: hidden;
-}
-
-/* 服务器没给文件大小时的不确定进度：一段色条来回滑动 */
-.download-toast-indeterminate {
-  animation: download-toast-slide 1.3s ease-in-out infinite;
-}
-
-@keyframes download-toast-slide {
+@keyframes download-progress-slide {
   0% {
     transform: translateX(-100%);
   }

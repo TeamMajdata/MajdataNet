@@ -392,12 +392,18 @@
     "FileTrack": "음원",
     "FileVideo": "영상"
   },
-  "shared/DownloadFormatDialog": {
-    "AdxDescription": "AstroDX 채보 패키지, 바로 가져오기 가능",
+  "shared/DownloadManager": {
+    "Active": "{{count}}개 다운로드 중",
     "Cancel": "취소",
-    "LastUsed": "지난번 선택",
-    "Title": "다운로드 형식 선택",
-    "ZipDescription": "일반 압축 파일, 압축을 풀어 바로 사용"
+    "Canceled": "취소됨",
+    "ClearFinished": "완료된 항목 지우기",
+    "Close": "닫기",
+    "Empty": "아직 다운로드가 없습니다",
+    "Format": "다운로드 형식",
+    "Open": "다운로드 관리자",
+    "Remove": "제거",
+    "Retry": "다시 시도",
+    "Title": "다운로드 관리자"
   },
   "shared/LanguageSelector": {
     "Language": "언어"

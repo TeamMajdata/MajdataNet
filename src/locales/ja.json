@@ -392,12 +392,18 @@
     "FileTrack": "音源",
     "FileVideo": "動画"
   },
-  "shared/DownloadFormatDialog": {
-    "AdxDescription": "AstroDX 用の譜面パッケージ。そのままインポートできます",
+  "shared/DownloadManager": {
+    "Active": "{{count}} 件をダウンロード中",
     "Cancel": "キャンセル",
-    "LastUsed": "前回使用",
-    "Title": "ダウンロード形式を選択",
-    "ZipDescription": "通常の圧縮ファイル。解凍してそのまま使えます"
+    "Canceled": "キャンセル済み",
+    "ClearFinished": "終了した項目を消去",
+    "Close": "閉じる",
+    "Empty": "ダウンロードはまだありません",
+    "Format": "ダウンロード形式",
+    "Open": "ダウンロード管理",
+    "Remove": "削除",
+    "Retry": "再試行",
+    "Title": "ダウンロード管理"
   },
   "shared/LanguageSelector": {
     "Language": "言語"

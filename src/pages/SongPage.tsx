@@ -15,7 +15,8 @@ import {
   ScoreRanking,
   CollectionModal,
 } from '@/components';
-import { downloadSong } from '@/utils/download';
+import { requestDownload } from '@/utils/download';
+import { downloadOriginFrom } from '@/utils/downloadManager';
 import { stripTmpTags } from '@/utils';
 import { parseTmpRichText } from '@/utils/richTextUtils';
 import { getDefaultChartLevel, parseRequestedLevel } from '@/utils/radar';
@@ -236,7 +237,7 @@ function SongInfo({ data: song, focusId }: { data: SongSummary; focusId?: string
       {/* 点赞点踩放在下载左边，和旁边的按钮一样高、一样的边框 */}
       <ChartVoteBadge songid={song.id} size="md" />
       {([
-        [PiDownloadSimple, t('song/SongPage.Download'), () => void downloadSong({ id: song.id, title: song.title, toast })],
+        [PiDownloadSimple, t('song/SongPage.Download'), (event: React.MouseEvent<HTMLButtonElement>) => requestDownload({ songId: song.id, title: song.title, origin: downloadOriginFrom(event.currentTarget) })],
         [PiBookmarkSimple, t('song/SongPage.Collection'), () => setCollecting(true)],
         [PiLinkSimple, t('song/SongPage.Share'), () => void copy(window.location.href)],
       ] as const).map(([Icon, label, onClick]) => (

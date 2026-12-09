@@ -398,12 +398,18 @@
     "FileTrack": "Audio",
     "FileVideo": "Video"
   },
-  "shared/DownloadFormatDialog": {
-    "AdxDescription": "AstroDX chart package for direct import",
+  "shared/DownloadManager": {
+    "Active": "{{count}} downloading",
     "Cancel": "Cancel",
-    "LastUsed": "Last used",
-    "Title": "Choose a download format",
-    "ZipDescription": "A regular archive, ready to unzip"
+    "Canceled": "Canceled",
+    "ClearFinished": "Clear finished",
+    "Close": "Close",
+    "Empty": "No downloads yet",
+    "Format": "Format",
+    "Open": "Download manager",
+    "Remove": "Remove",
+    "Retry": "Retry",
+    "Title": "Download manager"
   },
   "shared/LanguageSelector": {
     "Language": "Language"

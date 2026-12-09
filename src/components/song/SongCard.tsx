@@ -9,7 +9,8 @@ import { toast } from 'react-toastify';
 import { CoverPic, InteractCount, Levels, TagManageWidget, LazyLoad } from '@/components';
 import { endpoints } from '@/config/api';
 import { useImpressionRef } from '@/hooks/useImpressionRef';
-import { downloadSong } from '@/utils/download';
+import { requestDownload } from '@/utils/download';
+import { downloadOriginFrom } from '@/utils/downloadManager';
 import { stripTmpTags, parseTmpRichText } from '@/utils/richTextUtils';
 import type { Song, TagManageWidgetRef } from '@/types';
 import { Link, useNavigate } from 'react-router-dom';
@@ -49,9 +50,14 @@ const SongCard = memo(function SongCard({ song, index, isRanking, isManage, disa
     else navigate(songHref);
   }, [onClick, song, disableLink, navigate, songHref]);
 
-  const handleDownload = useCallback(async (e?: React.MouseEvent) => {
-    e?.stopPropagation();
-    await downloadSong({ id: song.id, title: stripTmpTags(song.title), toast });
+  const handleDownload = useCallback((event: React.MouseEvent<HTMLButtonElement>) => {
+    // 别让卡片把这次点击当成“打开谱面”
+    event.stopPropagation();
+    requestDownload({
+      songId: song.id,
+      title: stripTmpTags(song.title) || song.title,
+      origin: downloadOriginFrom(event.currentTarget),
+    });
   }, [song.id, song.title]);
 
   const link = (to: string, children: React.ReactNode) =>
