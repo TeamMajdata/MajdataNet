@@ -376,7 +376,7 @@ Song 页传 `gestures`；编辑器不传，所以判定盘上没有手势（编�
 | 页签 | 桌面：预览 / 排行榜；手机：概览 / 评论 / 排行榜。写 `tab` 参数，不卸载播放器 |
 | 封面 | `PhotoProvider` 打开大图 |
 | 标题 / 曲师 / 标签 | 跳到 `/search?search=...`；作者标签直接搜，公共标签带 `tag:` 前缀 |
-| 点赞点踩 / 下载 / 收藏 / 分享 | 见 `ChartVoteBadge`、`downloadSong`、`CollectionModal`、剪贴板复制 |
+| 点赞点踩 / 下载 / 收藏 / 分享 | 见 `ChartVoteBadge`、`requestDownload`（任务进全局下载管理器）、`CollectionModal`、剪贴板复制 |
 | 在 Edit 中打开 | 仅在有当前难度时出现；跳到 `/editor?id=<id>&level=<level>`，只读 |
 | ID / HASH | 整行点击复制 |
 | 管理标签 | 打开 `TagManageWidget` 浮窗 |

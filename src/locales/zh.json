@@ -392,12 +392,18 @@
     "FileTrack": "音频",
     "FileVideo": "视频"
   },
-  "shared/DownloadFormatDialog": {
-    "AdxDescription": "AstroDX 谱面包，可直接导入",
+  "shared/DownloadManager": {
+    "Active": "{{count}} 个任务下载中",
     "Cancel": "取消",
-    "LastUsed": "上次使用",
-    "Title": "选择下载格式",
-    "ZipDescription": "通用压缩包，解压即可使用"
+    "Canceled": "已取消",
+    "ClearFinished": "清除已结束",
+    "Close": "关闭",
+    "Empty": "还没有下载任务",
+    "Format": "下载格式",
+    "Open": "下载管理器",
+    "Remove": "移除",
+    "Retry": "重试",
+    "Title": "下载管理器"
   },
   "shared/LanguageSelector": {
     "Language": "语言"

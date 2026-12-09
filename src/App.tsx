@@ -6,6 +6,7 @@ import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-route
 import { Helmet, HelmetProvider } from 'react-helmet-async';
 import { UserProvider } from '@/contexts/UserContext';
 import { TooltipProvider, ProtectedRoute, ScrollToTopListener } from '@/components';
+import DownloadManagerHost from '@/components/download/DownloadManagerHost';
 import HomePage from './pages/HomePage';
 import { isAuthPath, type AuthLocationState } from './utils/authPaths';
 import './App.css';
@@ -135,6 +136,8 @@ function App() {
               <Suspense fallback={<RouteFallback />}>
                 <AppRoutes />
               </Suspense>
+              {/* 下载任务和下载管理器弹窗挂在路由外面：切页面也不会丢状态 */}
+              <DownloadManagerHost />
               <Suspense fallback={null}>
                 <SiteMascot />
               </Suspense>
