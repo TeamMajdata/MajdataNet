@@ -24,6 +24,7 @@ describe('slide geometry (generated from the MajdataPlay prefabs)', () => {
     const slides: [number, string, number, number | undefined][] = [
       [1, '-', 3, undefined],
       [1, '-', 5, undefined],
+      [1, 'v', 1, undefined],
       [1, 'v', 3, undefined],
       [1, 'v', 4, undefined],
       [1, 'p', 3, undefined],
@@ -48,6 +49,24 @@ describe('slide geometry (generated from the MajdataPlay prefabs)', () => {
       const endPoint = lanePoint(end);
       expect(shape.end.x).toBeCloseTo(endPoint.x, 6);
       expect(shape.end.y).toBeCloseTo(endPoint.y, 6);
+    }
+  });
+
+  // 1v1 是「从这一条线出去、再回到同一条线」的 V，MajdataPlay 用专门的 Star_V_1 prefab
+  // （21 个子节点 = 20 根滑条 + 终点箭头）。少生成这一个形状时解析会直接丢掉整个滑条。
+  it('supports the same-lane V (1v1) on every lane', () => {
+    expect(paths).toHaveProperty('Star_V_1');
+    for (let lane = 1; lane <= 8; lane += 1) {
+      const shape = slideShape(lane, 'v', lane);
+      expect(shape.bars, `${lane}v${lane}`).toHaveLength(20);
+      const start = lanePoint(lane);
+      const first = shape.bars[0];
+      const last = shape.bars[shape.bars.length - 1];
+      // 第一根和最后一根都在同一条线上（出去再回来），中间要经过圆心附近
+      expect(Math.hypot(first.x - start.x, first.y - start.y), `${lane}v${lane} first`).toBeLessThan(80);
+      expect(Math.hypot(last.x - start.x, last.y - start.y), `${lane}v${lane} last`).toBeLessThan(80);
+      const closest = Math.min(...shape.bars.map((bar) => Math.hypot(bar.x, bar.y)));
+      expect(closest, `${lane}v${lane} through the centre`).toBeLessThan(40);
     }
   });
 

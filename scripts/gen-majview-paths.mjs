@@ -25,8 +25,10 @@ if (!existsSync(prefabDir)) {
 }
 
 // The order of the existing file is kept so that a regeneration only changes what the assets
-// changed.
-const families = Object.keys(JSON.parse(readFileSync(output, 'utf8')));
+// changed. Extra names after the folder argument add prefabs that are not in the file yet
+// (a shape MajdataPlay grew after the last regeneration, e.g. Star_V_1).
+const existing = Object.keys(JSON.parse(readFileSync(output, 'utf8')));
+const families = [...existing, ...process.argv.slice(3).filter((name) => !existing.includes(name))];
 
 const round = (value, digits) => Number(value.toFixed(digits));
 
