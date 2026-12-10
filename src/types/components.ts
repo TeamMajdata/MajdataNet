@@ -116,7 +116,8 @@ export interface SongListProps {
   page?: number;
   isRanking?: boolean;
   isManage?: boolean;
-  onDataLoaded?: (hasData: boolean) => void;
+  /** 每次请求成功后调用；`count` 是这一屏实际拿到的谱面数（多个接口页合并、去重之后） */
+  onDataLoaded?: (hasData: boolean, count: number) => void;
   /** 替换默认的谱面网格类名（例如 SONG_GRID_CONTAINER_CLASS） */
   gridClassName?: string;
 }

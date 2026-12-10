@@ -46,6 +46,12 @@ describe('uploaded charts sorting', () => {
     vi.unstubAllGlobals();
   });
 
+  async function settle() {
+    for (let i = 0; i < 3; i += 1) {
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+    }
+  }
+
   async function render() {
     await act(async () => root.render(
       <SWRConfig value={{ provider: () => new Map(), shouldRetryOnError: false }}>
@@ -55,10 +61,10 @@ describe('uploaded charts sorting', () => {
         </MemoryRouter>
       </SWRConfig>,
     ));
-    for (let i = 0; i < 3; i += 1) {
-      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
-    }
+    await settle();
   }
+
+  const params = () => container.querySelector('[data-params]')!.getAttribute('data-params')!;
 
   const listCalls = () => fetchMock.mock.calls
     .map(([input]) => String(input))
@@ -72,11 +78,113 @@ describe('uploaded charts sorting', () => {
     const uploadDate = Array.from(document.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]'))
       .find((button) => button.textContent === i18n.t('home/HomePage.UploadDate'))!;
     await act(async () => uploadDate.click());
+    await settle();
+
+    expect(listCalls()).toContain(endpoints.maichart.listSearchAndSort('uploader:alice', 'timep', 0));
+    expect(params()).toContain('sort=5');
+  });
+});
+
+describe('uploaded charts paging', () => {
+  let container: HTMLDivElement;
+  let root: Root;
+  let fetchMock: ReturnType<typeof vi.fn<typeof fetch>>;
+
+  beforeEach(() => {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+    fetchMock = vi.fn<typeof fetch>(async () => Response.json([]));
+    vi.stubGlobal('fetch', fetchMock);
+    Element.prototype.scrollIntoView = vi.fn();
+  });
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+    vi.unstubAllGlobals();
+  });
+
+  async function settle() {
     for (let i = 0; i < 3; i += 1) {
       await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
     }
+  }
 
-    expect(listCalls()).toContain(endpoints.maichart.listSearchAndSort('uploader:alice', 'timep', 0));
-    expect(container.querySelector('[data-params]')!.getAttribute('data-params')).toContain('sort=5');
+  async function render(entry = '/space?id=alice&tab=uploaded', onDataLoaded: (hasData: boolean) => void = () => {}) {
+    await act(async () => root.render(
+      <SWRConfig value={{ provider: () => new Map(), shouldRetryOnError: false }}>
+        <MemoryRouter initialEntries={[entry]}>
+          <UploadedCharts username="alice" onDataLoaded={onDataLoaded} />
+          <UrlProbe />
+        </MemoryRouter>
+      </SWRConfig>,
+    ));
+    await settle();
+  }
+
+  /** 让列表接口按 `page` 参数切片返回 `total` 个谱面，每页 30 条 */
+  function serve(total: number) {
+    const all = Array.from({ length: total }, (_, index) => song(`c${index}`));
+    fetchMock.mockImplementation(async (input) => {
+      const page = Number(new URL(String(input), 'http://x').searchParams.get('page'));
+      return Response.json(all.slice(page * 30, page * 30 + 30));
+    });
+  }
+
+  const params = () => container.querySelector('[data-params]')!.getAttribute('data-params')!;
+  const shownIds = () => Array.from(container.querySelectorAll('[data-song]')).map((node) => node.getAttribute('data-song'));
+  const pagerButton = (key: string) => container.querySelector<HTMLButtonElement>(`button[aria-label="${i18n.t(key)}"]`);
+
+  it('hides the pager when the first view is not full', async () => {
+    serve(45);
+    await render();
+    expect(shownIds()).toHaveLength(45);
+    expect(pagerButton('shared/Pager.Next')).toBeNull();
+  });
+
+  it('pages past the first 60 charts and keeps the page in the URL', async () => {
+    serve(130);
+    await render();
+    expect(shownIds()).toHaveLength(60);
+    expect(pagerButton('shared/Pager.Next')!.disabled).toBe(false);
+
+    await act(async () => pagerButton('shared/Pager.Next')!.click());
+    await settle();
+    expect(params()).toContain('page=1');
+    expect(shownIds()[0]).toBe('c60');
+    expect(shownIds()).toHaveLength(60);
+
+    await act(async () => pagerButton('shared/Pager.Next')!.click());
+    await settle();
+    expect(params()).toContain('page=2');
+    expect(shownIds()).toEqual(['c120', 'c121', 'c122', 'c123', 'c124', 'c125', 'c126', 'c127', 'c128', 'c129']);
+    expect(pagerButton('shared/Pager.Next')!.disabled).toBe(true);
+  });
+
+  it('opens the page named in the URL and goes back to the first page on a new sort', async () => {
+    serve(130);
+    await render('/space?id=alice&tab=uploaded&page=1');
+    expect(shownIds()[0]).toBe('c60');
+
+    await act(async () => container.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!.click());
+    const uploadDate = Array.from(document.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]'))
+      .find((button) => button.textContent === i18n.t('home/HomePage.UploadDate'))!;
+    await act(async () => uploadDate.click());
+    await settle();
+
+    expect(params()).toContain('sort=5');
+    expect(params()).not.toContain('page=');
+    expect(shownIds()[0]).toBe('c0');
+  });
+
+  it('does not report "no uploads" for an empty page past the end', async () => {
+    serve(70);
+    const onDataLoaded = vi.fn();
+    await render('/space?id=alice&tab=uploaded&page=5', onDataLoaded);
+    expect(shownIds()).toHaveLength(0);
+    expect(onDataLoaded).not.toHaveBeenCalledWith(false);
+    // 翻过头的空页上还能回去，但不能再往后翻
+    expect(pagerButton('shared/Pager.Next')!.disabled).toBe(true);
+    expect(pagerButton('shared/Pager.Previous')!.disabled).toBe(false);
   });
 });

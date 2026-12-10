@@ -1,8 +1,8 @@
 /**
  * 个人空间“上传的谱面”：列表上方带页内搜索框和排序菜单。
  * 后端搜索不能把“上传者”和关键词组合起来，所以第一次聚焦搜索框（或网址里带着搜索词）时
- * 把这个用户的全部上传一次拉回来，联想和过滤都在前端做。没有搜索词时仍显示原来的第一屏列表。
- * 排序和搜索页共用一套参数：`?sort=` 是下标、对应 `SORT_WORDS`。
+ * 把这个用户的全部上传一次拉回来，联想和过滤都在前端做。没有搜索词时按屏翻页，每屏 60 条。
+ * 排序和翻页和搜索页共用一套参数：`?sort=` 是下标、对应 `SORT_WORDS`；`?page=` 从 0 开始，第 0 页不落参数。
  */
 
 import { useId, useMemo, useRef, useState } from 'react';
@@ -14,8 +14,9 @@ import { LuSearch, LuX } from 'react-icons/lu';
 import SongList from '@/components/song/SongList';
 import SongCard from '@/components/song/SongCard';
 import InteractSummaryProvider from '@/components/song/InteractSummaryProvider';
-import { API_PAGE_SIZE, apiPagesForView, SONG_GRID_CONTAINER_CLASS } from '@/components/song/songGrid';
+import { API_PAGE_SIZE, API_PAGES_PER_VIEW, apiPagesForView, SONG_GRID_CONTAINER_CLASS } from '@/components/song/songGrid';
 import EmptyState from '@/components/ui/EmptyState';
+import Pager from '@/components/ui/Pager';
 import SectionLoading from '@/components/ui/SectionLoading';
 import SortMenu from '@/components/ui/SortMenu';
 import SuggestionListbox, { type SuggestionListboxItem } from '@/components/ui/SuggestionListbox';
@@ -30,6 +31,10 @@ import type { Song } from '@/types';
 const QUERY_PARAM = 'q';
 /** 网址里保存排序下标；和搜索页的 `sort` 参数一致 */
 const SORT_PARAM = 'sort';
+/** 网址里保存页码；和搜索页的 `page` 参数一致 */
+const PAGE_PARAM = 'page';
+/** 一屏的条数：满一屏说明后面可能还有，不满就是最后一屏 */
+const VIEW_SIZE = API_PAGE_SIZE * API_PAGES_PER_VIEW;
 
 const fetchAllUploaded = ([, username, sortWord]: [string, string, string]) =>
   collectAllPages((page) => apiFetcher<Song[]>(endpoints.maichart.listSearchAndSort('uploader:' + username, sortWord, page)), API_PAGE_SIZE);
@@ -44,6 +49,17 @@ export default function UploadedCharts({ username, onDataLoaded }: {
   const committed = (searchParams.get(QUERY_PARAM) ?? '').trim();
   const sortType = parseIndexParam(searchParams.get(SORT_PARAM), SORT_WORDS.length - 1);
   const sortWord = SORT_WORDS[sortType];
+  const page = parseIndexParam(searchParams.get(PAGE_PARAM), Number.MAX_SAFE_INTEGER);
+  // 接口不给总数，只能记下看过的每一屏拿到几条；记录和排序绑定，换了排序自然作废
+  const [viewCounts, setViewCounts] = useState<{ sortWord: string; counts: Record<number, number> }>({ sortWord, counts: {} });
+  const counts = viewCounts.sortWord === sortWord ? viewCounts.counts : {};
+  // 第一个不满一屏（含越过末尾的空屏）的页码；还没看到就是 null
+  const shortPages = Object.keys(counts).map(Number).filter((index) => counts[index] < VIEW_SIZE);
+  const lastPage = shortPages.length > 0 ? Math.min(...shortPages) : null;
+  const hasNext = lastPage === null || page < lastPage;
+  // 第一屏没满就不显示翻页器；翻到后面的页时一直显示，好回去
+  const showPager = committed === '' && (page > 0 || counts[0] === VIEW_SIZE);
+  const toolbarRef = useRef<HTMLDivElement>(null);
   const [currentValue, setCurrentValue] = useState(committed);
   const [isFocused, setIsFocused] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
@@ -80,14 +96,33 @@ export default function UploadedCharts({ username, onDataLoaded }: {
   const commit = (value: string) => {
     const next = new URLSearchParams(searchParams);
     if (value.trim()) next.set(QUERY_PARAM, value.trim()); else next.delete(QUERY_PARAM);
+    next.delete(PAGE_PARAM);
     setSearchParams(next, { replace: true, preventScrollReset: true });
   };
 
-  /** 和搜索页一样把排序写进网址；默认排序（下标 0）不落参数 */
+  /** 和搜索页一样把排序写进网址；默认排序（下标 0）不落参数，换排序回到第一页 */
   const setSort = (value: number) => {
     const next = new URLSearchParams(searchParams);
     if (value > 0) next.set(SORT_PARAM, String(value)); else next.delete(SORT_PARAM);
+    next.delete(PAGE_PARAM);
     setSearchParams(next, { preventScrollReset: true });
+  };
+
+  /** 翻页压一条历史记录（浏览器后退回到上一页），并滚回搜索栏 */
+  const goToPage = (target: number) => {
+    const next = new URLSearchParams(searchParams);
+    if (target > 0) next.set(PAGE_PARAM, String(target)); else next.delete(PAGE_PARAM);
+    setSearchParams(next, { preventScrollReset: true });
+    toolbarRef.current?.scrollIntoView({ block: 'start' });
+  };
+
+  const handleViewLoaded = (hasData: boolean, count: number) => {
+    setViewCounts((prev) => {
+      const known = prev.sortWord === sortWord ? prev.counts : {};
+      return known[page] === count ? prev : { sortWord, counts: { ...known, [page]: count } };
+    });
+    // 翻过末尾的空页不代表这个人没有上传，不能因此藏掉页签
+    if (hasData || page === 0) onDataLoaded(hasData);
   };
 
   const setValue = (value: string) => {
@@ -129,7 +164,7 @@ export default function UploadedCharts({ username, onDataLoaded }: {
 
   return (
     <>
-      <div className="flex items-center gap-2 mb-4 min-w-0">
+      <div ref={toolbarRef} className="flex items-center gap-2 mb-4 min-w-0 scroll-mt-24">
         <div className="relative flex flex-1 items-center min-w-0">
           <LuSearch aria-hidden="true" className="left-3.5 absolute w-4 h-4 text-white/40 pointer-events-none" />
           <input
@@ -189,10 +224,15 @@ export default function UploadedCharts({ username, onDataLoaded }: {
       {/* 原列表一直挂着：它负责告诉页面有没有上传（决定页签是否显示） */}
       <div hidden={committed !== ''}>
         <SongList
-          url={apiPagesForView(0).map((apiPage) => endpoints.maichart.listSearchAndSort('uploader:' + username, sortWord, apiPage))}
-          onDataLoaded={onDataLoaded}
+          url={apiPagesForView(page).map((apiPage) => endpoints.maichart.listSearchAndSort('uploader:' + username, sortWord, apiPage))}
+          onDataLoaded={handleViewLoaded}
           gridClassName={SONG_GRID_CONTAINER_CLASS}
         />
+        {showPager && (
+          <div className="flex justify-center mt-8 sm:mt-10">
+            <Pager page={page} hasNext={hasNext} onPageChange={goToPage} />
+          </div>
+        )}
       </div>
 
       {committed !== '' && (
