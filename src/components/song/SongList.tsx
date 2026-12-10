@@ -32,7 +32,8 @@ export default function SongList({ url, setMax, page, isRanking, isManage, onDat
   const { data, error, isLoading } = useSWR<Song[]>(urls.join('\n'), fetcher, {
     revalidateOnFocus: false,
     onSuccess: (data) => {
-      onDataLoaded?.(!!data && Array.isArray(data) && data.length > 0);
+      const count = Array.isArray(data) ? data.length : 0;
+      onDataLoaded?.(count > 0, count);
     },
   });
 
