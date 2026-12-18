@@ -1,5 +1,17 @@
 [
   {
+    "id": "mmfc15",
+    "type": "space",
+    "asset": "mmfc_bot",
+    "src": "/events/MMFC15.webp",
+    "alt": "MMFC15",
+    "title": "MMFC15",
+    "category": 2,
+    "createDate": "2026-12-25T12:00:00+08:00",
+    "endDate": "2027-02-13T00:00:00+08:00",
+    "description": "主题 → 个人战：冰与火之歌"
+  },
+  {
     "id": "kom6",
     "type": "space",
     "asset": "KINGOFMAIPPER",
