@@ -766,6 +766,7 @@
     "DecisionError": "Reopen the email link to check whether your decision was recorded.",
     "Decline": "Decline",
     "Empty": "No co-authors yet. Search for a username and review the profile before sending an invitation.",
+    "Full": "Co-author limit reached",
     "Hint": "Once they accept by email, this chart will appear on their profile. You keep all management rights.",
     "Invalid": "Invitation unavailable",
     "InvalidHint": "Sign in to the invited account and reopen the original email link. Contact the uploader if it was withdrawn.",

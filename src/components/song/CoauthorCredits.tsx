@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import MarqueeText from '@/components/ui/MarqueeText';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import UserAvatar from '@/components/user/UserAvatar';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { endpoints } from '@/config/api';
@@ -13,6 +15,7 @@ import { changeCredit, refreshCredit, type CreditList } from '@/utils/coauthor';
 /** Public profiles omit invitation IDs. Resolve the caller's event only when leaving. */
 export default function CoauthorCredits({ chart, authors }: { chart: string; authors: UserBrief[] }) {
   const { user } = useUserContext();
+  const touch = useMediaQuery('(hover: none)');
   const { t } = useTranslation();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -38,18 +41,20 @@ export default function CoauthorCredits({ chart, authors }: { chart: string; aut
   return (
     <div>
       <dt>{t('user/Coauthors.Credits')}</dt>
-      <dd className="flex-wrap">
+      <dd className={'flex-col items-stretch! max-md:pr-12' + (touch ? ' marquee-auto' : '')}>
         {authors.map(author => (
-          <Link key={author.id} to={'/space?id=' + encodeURIComponent(author.username)} title={author.nickname || author.username}>
-            <UserAvatar username={author.username} avatarId={author.avatarId} alt="" className="size-5 shrink-0 rounded-full" />
-            {author.username}
-          </Link>
+          <span key={author.id} className="marquee-host flex w-full min-w-0 items-center gap-1.5">
+            <Link className="marquee-host max-w-full" to={'/space?id=' + encodeURIComponent(author.username)} title={'@' + author.username}>
+              <UserAvatar username={author.username} avatarId={author.avatarId} alt="" className="size-5 shrink-0 rounded-full" />
+              <MarqueeText className="min-w-0">{author.username}</MarqueeText>
+            </Link>
+            {author.id === user?.id && (
+              <button type="button" onClick={() => setConfirming(true)} className="shrink-0 cursor-pointer border-none bg-transparent text-xs text-white/55 hover:text-white">
+                {t('user/Coauthors.Leave')}
+              </button>
+            )}
+          </span>
         ))}
-        {authors.some(author => author.id === user?.id) && (
-          <button type="button" onClick={() => setConfirming(true)} className="cursor-pointer border-none bg-transparent text-xs text-white/55 hover:text-white">
-            {t('user/Coauthors.Leave')}
-          </button>
-        )}
         <ConfirmDialog open={confirming} title={t('user/Coauthors.Leave')} message={t('user/Coauthors.LeaveHint')}
           confirmLabel={t('user/Coauthors.Leave')} danger busy={busy} onConfirm={() => void leave()} onCancel={() => setConfirming(false)} />
       </dd>

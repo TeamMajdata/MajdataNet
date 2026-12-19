@@ -40,8 +40,15 @@ it('shows the avatar from the player profile and looks up only players without o
 it('counts accepted collaborations on the public profile', async () => {
   const fetch = vi.fn().mockResolvedValue(Response.json({ players: [] }));
   vi.stubGlobal('fetch', fetch);
-  await render(<ScoreCount includeCollaborations uploader="alice" pageSize={30} />);
-  expect(fetch.mock.calls[0][0]).toBe('/api3/api/maiscore/sum/chart/by-author/alice?page=0&pageSize=30');
+  const author = 'guest artist';
+  const paging = { page: 1, pageSize: 7 };
+  await render(<ScoreCount includeCollaborations uploader={author} {...paging} />);
+  const request = new URL(fetch.mock.calls[0][0], location.origin);
+  expect(request.pathname).toMatch(/\/by-author\//);
+  expect(decodeURIComponent(request.pathname.split('/').at(-1)!)).toBe(author);
+  for (const [param, value] of Object.entries(paging)) {
+    expect(request.searchParams.get(param)).toBe(String(value));
+  }
 });
 it('filters by uploader through the by-uploader totals endpoint', async () => {
   const fetch = vi.fn().mockResolvedValue(Response.json({ geneTime: '2026-10-01T00:00:00Z', players: [] }));

@@ -12,6 +12,7 @@ export type Credit = {
 
 export interface CreditList {
   isUploader: boolean;
+  maxCredits: number;
   csrfToken: string;
   entries: Credit[];
 }
