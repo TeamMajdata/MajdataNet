@@ -14,7 +14,8 @@ import { downloadOriginFrom } from '@/utils/downloadManager';
 import { stripTmpTags, parseTmpRichText } from '@/utils/richTextUtils';
 import type { Song, TagManageWidgetRef } from '@/types';
 import { Link, useNavigate } from 'react-router-dom';
-import { LuDownload, LuTag, LuTrash2 } from 'react-icons/lu';
+import { LuDownload, LuTag, LuTrash2, LuUserPlus } from 'react-icons/lu';
+import CoauthorDialog from './CoauthorDialog';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import MarqueeText from '@/components/ui/MarqueeText';
 import { RANK_BADGE_CLASS } from '@/components/score/rankBadge';
@@ -85,7 +86,7 @@ const SongCard = memo(function SongCard({ song, index, isRanking, isManage, disa
                 #{index + 1}
               </span>
             )}
-            {/* 管理页：标签、删除按钮叠在封面右上角 */}
+            {/* 管理页：共同作者、标签、删除按钮叠在封面右上角 */}
             {isManage && (
               <div className="top-1.5 right-1.5 absolute flex gap-1">
                 <ManageActions songid={song.id} title={stripTmpTags(song.title) || song.title} />
@@ -136,7 +137,7 @@ const SongCard = memo(function SongCard({ song, index, isRanking, isManage, disa
 
 export default SongCard;
 
-/** 谱面管理页卡片上的操作：编辑标签、删除（删除前弹窗确认） */
+/** 谱面管理页卡片上的操作：共同作者、编辑标签、删除（删除前弹窗确认） */
 const ICON_BUTTON = 'flex justify-center items-center hover:bg-white/10 -my-1 rounded-md w-7 h-7 text-white/55 hover:text-white transition-colors cursor-pointer shrink-0 touch-manipulation';
 /** 叠在封面上的按钮：深色半透明底，保证在任何封面上都看得清 */
 const COVER_BUTTON = 'grid place-items-center bg-black/60 hover:bg-black/80 backdrop-blur-sm border border-white/15 rounded-lg w-7 h-7 text-white/85 hover:text-white transition-colors cursor-pointer';
@@ -144,6 +145,7 @@ const COVER_BUTTON = 'grid place-items-center bg-black/60 hover:bg-black/80 back
 const ManageActions = memo(function ManageActions({ songid, title }: { songid: string; title: string }) {
   const { t } = useTranslation();
   const tagWidget = useRef<TagManageWidgetRef>(null);
+  const [managing, setManaging] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -171,6 +173,10 @@ const ManageActions = memo(function ManageActions({ songid, title }: { songid: s
 
   return (
     <>
+      <button type="button" className={COVER_BUTTON} onClick={() => setManaging(true)} aria-label={t('user/Coauthors.Manage')} title={t('user/Coauthors.Manage')}>
+        <LuUserPlus aria-hidden="true" className="w-3.5 h-3.5" />
+      </button>
+      {managing && <CoauthorDialog chart={songid} title={title} onClose={() => setManaging(false)} />}
       <button type="button" className={COVER_BUTTON} onClick={() => tagWidget.current?.openWindow()} aria-label={t("song/SongCard.Tags")} title={t("song/SongCard.Tags")}>
         <LuTag aria-hidden="true" className="w-3.5 h-3.5" />
       </button>

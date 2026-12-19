@@ -2,11 +2,11 @@ import { buildSuggestions, type SearchSuggestion, type SuggestionSource } from '
 import { stripTmpTags } from './richTextUtils';
 
 /**
- * 个人空间“上传的谱面”的页内搜索。
- * 后端的列表搜索不能把 `uploader:` 和关键词组合起来，所以拉回这个用户的全部上传后在前端联想和过滤。
+ * 个人空间“创作的谱面”的页内搜索。
+ * 后端的列表搜索不能把 `author:` 和关键词组合起来，所以拉回这个用户的全部作品后在前端联想和过滤。
  */
 
-/** 联想只给曲名、曲师、谱师和标签：列表里的谱面都是同一个上传者，联想上传者没有意义 */
+/** 联想只给曲名、曲师、谱师和标签：不将上传者当作合作谱师 */
 export function buildUploadedChartSuggestions(query: string, songs: readonly SuggestionSource[], limit = 8): SearchSuggestion[] {
   if (/^(uploader|id|hash):/i.test(query.trim())) return [];
   return buildSuggestions(query, songs.map((song) => ({ ...song, uploader: '' })), limit);

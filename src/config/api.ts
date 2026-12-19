@@ -18,6 +18,8 @@ export const endpoints = {
     // 个人 rating 雷达：前 50 个「谱面 + 难度」的加权平均，best 与 account/scores 的元素结构相同
     rating: (username: string) =>
       `${apiroot3}/maiscore/rating/by-username/${encodeURIComponent(username)}`,
+    authorScoreSums: (username: string, page: number, pageSize: number) =>
+      `${apiroot3}/maiscore/sum/chart/by-author/${encodeURIComponent(username)}?page=${page}&pageSize=${pageSize}`,
     scoreSums: (uploader: string, page: number, pageSize: number) =>
       uploader
         ? `${apiroot3}/maiscore/sum/chart/by-uploader/${encodeURIComponent(uploader)}?page=${page}&pageSize=${pageSize}`
@@ -97,6 +99,11 @@ export const endpoints = {
     tags: (id: string | number) => `${apiroot3}/maichart/${id}/tags`,
     publictags: (id: string | number) => `${apiroot3}/maichart/${id}/publictags`,
     prefix: (id: string | number) => `${apiroot3}/maichart/${id}`,
+  },
+  coauthor: {
+    list: (chart: string) => `${apiroot3}/maichart/${encodeURIComponent(chart)}/coauthors`,
+    item: (chart: string, event: string) => `${apiroot3}/maichart/${encodeURIComponent(chart)}/coauthors/${encodeURIComponent(event)}`,
+    search: (chart: string, q: string) => `${apiroot3}/maichart/${encodeURIComponent(chart)}/coauthors/search?q=${encodeURIComponent(q)}`,
   },
   machine: {
     authInfo: (authId: string) => `${apiroot3}/machine/auth/info?auth-id=${encodeURIComponent(authId)}`,

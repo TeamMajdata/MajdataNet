@@ -1,7 +1,7 @@
 /**
- * 个人空间“上传的谱面”：列表上方带页内搜索框和排序菜单。
- * 后端搜索不能把“上传者”和关键词组合起来，所以第一次聚焦搜索框（或网址里带着搜索词）时
- * 把这个用户的全部上传一次拉回来，联想和过滤都在前端做。没有搜索词时按屏翻页，每屏 60 条。
+ * 个人空间“创作的谱面”：列表上方带页内搜索框和排序菜单。
+ * 后端搜索不能把“作者”和关键词组合起来，所以第一次聚焦搜索框（或网址里带着搜索词）时
+ * 把这个用户的全部作品一次拉回来，联想和过滤都在前端做。没有搜索词时按屏翻页，每屏 60 条。
  * 排序和翻页和搜索页共用一套参数：`?sort=` 是下标、对应 `SORT_WORDS`；`?page=` 从 0 开始，第 0 页不落参数。
  */
 
@@ -37,7 +37,7 @@ const PAGE_PARAM = 'page';
 const VIEW_SIZE = API_PAGE_SIZE * API_PAGES_PER_VIEW;
 
 const fetchAllUploaded = ([, username, sortWord]: [string, string, string]) =>
-  collectAllPages((page) => apiFetcher<Song[]>(endpoints.maichart.listSearchAndSort('uploader:' + username, sortWord, page)), API_PAGE_SIZE);
+  collectAllPages((page) => apiFetcher<Song[]>(endpoints.maichart.listSearchAndSort('author:' + username, sortWord, page)), API_PAGE_SIZE);
 
 export default function UploadedCharts({ username, onDataLoaded }: {
   username: string;
@@ -68,7 +68,7 @@ export default function UploadedCharts({ username, onDataLoaded }: {
   const inputRef = useRef<HTMLInputElement>(null);
   const listboxId = useId();
 
-  const all = useSWR(wantAll || committed ? ['uploaded-all', username, sortWord] : null, fetchAllUploaded, { revalidateOnFocus: false });
+  const all = useSWR(wantAll || committed ? ['author-all', username, sortWord] : null, fetchAllUploaded, { revalidateOnFocus: false });
 
   const kindLabels: Record<SuggestionKind, string> = {
     title: t("home/HomePage.SuggestKindTitle"),
@@ -224,7 +224,7 @@ export default function UploadedCharts({ username, onDataLoaded }: {
       {/* 原列表一直挂着：它负责告诉页面有没有上传（决定页签是否显示） */}
       <div hidden={committed !== ''}>
         <SongList
-          url={apiPagesForView(page).map((apiPage) => endpoints.maichart.listSearchAndSort('uploader:' + username, sortWord, apiPage))}
+          url={apiPagesForView(page).map((apiPage) => endpoints.maichart.listSearchAndSort('author:' + username, sortWord, apiPage))}
           onDataLoaded={handleViewLoaded}
           gridClassName={SONG_GRID_CONTAINER_CLASS}
         />

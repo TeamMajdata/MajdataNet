@@ -108,7 +108,7 @@ export default function SpacePage() {
 
           {hasUploadedCharts === true && (
             <section id="space-panel-fans" role="tabpanel" aria-labelledby="space-tab-fans" hidden={activeTab !== 'fans'}>
-              <ScoreCount uploader={username} page={0} pageSize={30} />
+              <ScoreCount includeCollaborations uploader={username} page={0} pageSize={30} />
             </section>
           )}
         </div>

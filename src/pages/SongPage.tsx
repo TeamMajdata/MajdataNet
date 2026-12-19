@@ -22,6 +22,7 @@ import { parseTmpRichText } from '@/utils/richTextUtils';
 import { getDefaultChartLevel, parseRequestedLevel } from '@/utils/radar';
 import ChartRadar from '@/components/song/ChartRadar';
 import { ChartMarkContext, type ChartMark, type ChartMarkTarget } from '@/components/song/chartMarks';
+import CoauthorCredits from '@/components/song/CoauthorCredits';
 import UserAvatar from '@/components/user/UserAvatar';
 import UnderlineTabs from '@/components/ui/UnderlineTabs';
 import { LuInfo, LuMessageSquare, LuPlay, LuTrophy, LuSquarePen } from 'react-icons/lu';
@@ -348,6 +349,7 @@ function SongInfo({ data: song, focusId }: { data: SongSummary; focusId?: string
                 <UserAvatar username={song.uploader} alt="" className="size-5 shrink-0 rounded-full" />{song.uploader}
               </Link>
             </dd></div>}
+            {!!song.coauthors?.length && <CoauthorCredits chart={song.id} authors={song.coauthors} />}
             {Number.isFinite(uploadTime.getTime()) && <div><dt>{t('song/SongPage.UploadTime')}</dt><dd>
               <time dateTime={uploadTime.toISOString()} title={uploadTime.toLocaleString(getLocale(language))}>{uploadTime.toLocaleDateString(getLocale(language))}</time>
             </dd></div>}

@@ -15,11 +15,12 @@ import { apiFetcher as fetcher } from '@/utils/apiClient';
  * 分数统计组件
  * 显示指定上传者的谱面评分排行榜
  */
-export default function ScoreCount({ uploader, page = 0, pageSize = 10 }: ScoreCountProps) {
+export default function ScoreCount({ uploader, includeCollaborations, page = 0, pageSize = 10 }: ScoreCountProps) {
   const { t } = useTranslation();
 
   const { data: response, error, isLoading } = useSWR<ScoreSumResponse>(
-    endpoints.maiscore.scoreSums(uploader, page, pageSize),
+    includeCollaborations ? endpoints.maiscore.authorScoreSums(uploader, page, pageSize)
+      : endpoints.maiscore.scoreSums(uploader, page, pageSize),
     fetcher,
     // 总达成率变化很慢，不再每 30 秒轮询；切回页面时 SWR 会自动刷新
     { revalidateOnFocus: true }

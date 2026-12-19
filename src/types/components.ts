@@ -85,6 +85,8 @@ export interface PageLayoutProps {
 
 // ======================== 成绩组件 ========================
 export interface ScoreCountProps {
+  /** Include credited collaborations on the public profile. */
+  includeCollaborations?: boolean;
   /** 上传者用户名 */
   uploader: string;
   /** 页码（从0开始） */

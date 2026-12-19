@@ -4,7 +4,8 @@ import { MemoryRouter, useSearchParams } from 'react-router-dom';
 import { SWRConfig } from 'swr';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import UploadedCharts from '@/components/user/UploadedCharts';
-import { endpoints } from '@/config/api';
+import { API_PAGE_SIZE, API_PAGES_PER_VIEW } from '@/components/song/songGrid';
+import { SORT_WORDS } from '@/components/search/chartSort';
 import i18n from '@/i18n';
 import type { Song } from '@/types';
 
@@ -18,8 +19,11 @@ vi.mock('@/components/song/InteractSummaryProvider', () => ({
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
+const viewSize = API_PAGE_SIZE * API_PAGES_PER_VIEW;
+const author = 'alice';
+const profileUrl = '/space?id=' + encodeURIComponent(author) + '&tab=uploaded';
 const song = (id: string): Song => ({
-  id, hash: `hash-${id}`, title: id, artist: '', uploader: 'alice', designer: '', levels: [],
+  id, hash: `hash-${id}`, title: id, artist: '', uploader: 'event-host', designer: '', levels: [],
 });
 
 /** 把当前网址参数暴露给断言：MemoryRouter 不会改 window.location */
@@ -55,8 +59,8 @@ describe('uploaded charts sorting', () => {
   async function render() {
     await act(async () => root.render(
       <SWRConfig value={{ provider: () => new Map(), shouldRetryOnError: false }}>
-        <MemoryRouter initialEntries={['/space?id=alice&tab=uploaded']}>
-          <UploadedCharts username="alice" onDataLoaded={() => {}} />
+        <MemoryRouter initialEntries={[profileUrl]}>
+          <UploadedCharts username={author} onDataLoaded={() => {}} />
           <UrlProbe />
         </MemoryRouter>
       </SWRConfig>,
@@ -68,11 +72,13 @@ describe('uploaded charts sorting', () => {
 
   const listCalls = () => fetchMock.mock.calls
     .map(([input]) => String(input))
-    .filter((url) => url.includes('/maichart/list'));
+    .filter((url) => url.includes('/maichart/list'))
+    .map(url => new URL(url, location.origin).searchParams);
 
   it('adds the picked sort to the list request and the URL, like the search page', async () => {
     await render();
-    expect(listCalls()).toContain(endpoints.maichart.listSearchAndSort('uploader:alice', '', 0));
+    expect(listCalls().length).toBeGreaterThan(0);
+    for (const query of listCalls()) expect(query.get('search')).toBe('author:' + author);
 
     await act(async () => container.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!.click());
     const uploadDate = Array.from(document.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]'))
@@ -80,8 +86,8 @@ describe('uploaded charts sorting', () => {
     await act(async () => uploadDate.click());
     await settle();
 
-    expect(listCalls()).toContain(endpoints.maichart.listSearchAndSort('uploader:alice', 'timep', 0));
-    expect(params()).toContain('sort=5');
+    expect(listCalls().some(query => query.get('search') === 'author:' + author && query.get('sort') === 'timep')).toBe(true);
+    expect(new URLSearchParams(params()).get('sort')).toBe(String(SORT_WORDS.indexOf('timep')));
   });
 });
 
@@ -110,11 +116,11 @@ describe('uploaded charts paging', () => {
     }
   }
 
-  async function render(entry = '/space?id=alice&tab=uploaded', onDataLoaded: (hasData: boolean) => void = () => {}) {
+  async function render(entry = profileUrl, onDataLoaded: (hasData: boolean) => void = () => {}) {
     await act(async () => root.render(
       <SWRConfig value={{ provider: () => new Map(), shouldRetryOnError: false }}>
         <MemoryRouter initialEntries={[entry]}>
-          <UploadedCharts username="alice" onDataLoaded={onDataLoaded} />
+          <UploadedCharts username={author} onDataLoaded={onDataLoaded} />
           <UrlProbe />
         </MemoryRouter>
       </SWRConfig>,
@@ -122,49 +128,63 @@ describe('uploaded charts paging', () => {
     await settle();
   }
 
-  /** 让列表接口按 `page` 参数切片返回 `total` 个谱面，每页 30 条 */
+  /** 让列表接口按 `page` 参数切片返回 `total` 个谱面 */
   function serve(total: number) {
     const all = Array.from({ length: total }, (_, index) => song(`c${index}`));
     fetchMock.mockImplementation(async (input) => {
       const page = Number(new URL(String(input), 'http://x').searchParams.get('page'));
-      return Response.json(all.slice(page * 30, page * 30 + 30));
+      return Response.json(all.slice(page * API_PAGE_SIZE, (page + 1) * API_PAGE_SIZE));
     });
   }
 
   const params = () => container.querySelector('[data-params]')!.getAttribute('data-params')!;
-  const shownIds = () => Array.from(container.querySelectorAll('[data-song]')).map((node) => node.getAttribute('data-song'));
+  const shownIds = () => Array.from(container.querySelectorAll('[data-song]'))
+    .filter(node => !node.closest('[hidden]'))
+    .map(node => node.getAttribute('data-song'));
   const pagerButton = (key: string) => container.querySelector<HTMLButtonElement>(`button[aria-label="${i18n.t(key)}"]`);
 
+  it('finds a collaboration beyond the first view using author filtering on every page', async () => {
+    serve(viewSize + 1);
+    const last = 'c' + viewSize;
+    await render(profileUrl + '&q=' + last);
+    await vi.waitFor(() => expect(shownIds()).toEqual([last]));
+    for (const [input] of fetchMock.mock.calls) {
+      const params = new URL(String(input), location.origin).searchParams;
+      expect(params.get('search')).toBe('author:' + author);
+    }
+  });
+
   it('hides the pager when the first view is not full', async () => {
-    serve(45);
+    const total = viewSize - 1;
+    serve(total);
     await render();
-    expect(shownIds()).toHaveLength(45);
+    expect(shownIds()).toHaveLength(total);
     expect(pagerButton('shared/Pager.Next')).toBeNull();
   });
 
-  it('pages past the first 60 charts and keeps the page in the URL', async () => {
-    serve(130);
+  it('pages past a full view and keeps the page in the URL', async () => {
+    serve(2 * viewSize + 1);
     await render();
-    expect(shownIds()).toHaveLength(60);
+    expect(shownIds()).toHaveLength(viewSize);
     expect(pagerButton('shared/Pager.Next')!.disabled).toBe(false);
 
     await act(async () => pagerButton('shared/Pager.Next')!.click());
     await settle();
     expect(params()).toContain('page=1');
-    expect(shownIds()[0]).toBe('c60');
-    expect(shownIds()).toHaveLength(60);
+    expect(shownIds()[0]).toBe('c' + viewSize);
+    expect(shownIds()).toHaveLength(viewSize);
 
     await act(async () => pagerButton('shared/Pager.Next')!.click());
     await settle();
     expect(params()).toContain('page=2');
-    expect(shownIds()).toEqual(['c120', 'c121', 'c122', 'c123', 'c124', 'c125', 'c126', 'c127', 'c128', 'c129']);
+    expect(shownIds()).toEqual(['c' + (2 * viewSize)]);
     expect(pagerButton('shared/Pager.Next')!.disabled).toBe(true);
   });
 
   it('opens the page named in the URL and goes back to the first page on a new sort', async () => {
-    serve(130);
-    await render('/space?id=alice&tab=uploaded&page=1');
-    expect(shownIds()[0]).toBe('c60');
+    serve(2 * viewSize + 1);
+    await render(profileUrl + '&page=1');
+    expect(shownIds()[0]).toBe('c' + viewSize);
 
     await act(async () => container.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!.click());
     const uploadDate = Array.from(document.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]'))
@@ -172,15 +192,15 @@ describe('uploaded charts paging', () => {
     await act(async () => uploadDate.click());
     await settle();
 
-    expect(params()).toContain('sort=5');
+    expect(new URLSearchParams(params()).get('sort')).toBe(String(SORT_WORDS.indexOf('timep')));
     expect(params()).not.toContain('page=');
     expect(shownIds()[0]).toBe('c0');
   });
 
   it('does not report "no uploads" for an empty page past the end', async () => {
-    serve(70);
+    serve(viewSize + 1);
     const onDataLoaded = vi.fn();
-    await render('/space?id=alice&tab=uploaded&page=5', onDataLoaded);
+    await render(profileUrl + '&page=2', onDataLoaded);
     expect(shownIds()).toHaveLength(0);
     expect(onDataLoaded).not.toHaveBeenCalledWith(false);
     // 翻过头的空页上还能回去，但不能再往后翻
