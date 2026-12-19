@@ -4,14 +4,18 @@
 后端当前本地检出的 `accounts` 仍是旧协议；核对使用的是 `origin/dev` 中的源码，未更改后端工作区。
 前端分支：`refactor/backend`。浏览器请求保留 `/api3` 代理前缀，以下路径为其后的后端路径。
 
-## 共同作者（feat/coauthor）
+## 共同作者与所有权
 
-前后端上线时先部署支持共同作者的 API 和前端静态文件，再发送邀请。网站必须像 `/qrauth` 一样，将 `/coauthor` 深链接回退到 SPA 的 `index.html`，保留 `/api3` 的反向代理。
+前后端上线时先部署支持共同作者的 API 和前端静态文件，再发送邀请。网站必须像 `/qrauth` 一样，将 `/coauthor` 和 `/transfer` 深链接回退到 SPA 的 `index.html`，保留 `/api3` 的反向代理。
 
-- 管理卡片从 `GET /api/maichart/{chartId}/coauthors` 读取关系，在其下用 `GET search?q=...` 搜用户名，用既有 profile 查询复核详情。仅本人上传列表使用管理卡片。
+- 管理卡片从 `GET /api/maichart/{chartId}/coauthors` 读取关系，在其下用 `GET search?q=...` 搜用户名，核对搜索结果中的头像、昵称、唯一用户名和账号 ID，不加载个人简介。仅本人上传列表使用管理卡片。
 - 邀请用 `POST coauthors`，重发用 `POST coauthors/{eventId}/resend`。撤回和移除用 `DELETE coauthors/{eventId}?status=Pending|Accepted`。所有写操作携带 Cookie 和对应私有 GET 响应中 csrfToken 的 `RequestVerificationToken` 请求头。
 - 邮件地址栏的 `#ticket` 只在内存保留，登录回跳不带票据。确认页面读取 `GET coauthors/{eventId}`，手动决定时调用 `POST coauthors/{eventId}/decision`。若刷新丢失票据，请从邮件重新进入。
 - 谱面详情使用 summary 的 `coauthors` 公开资料。个人主页用 `search=author:用户名` 和 `/api/maiscore/sum/chart/by-author/{username}` 统计上传及已接受的合作作品，管理页仍按 `uploader:` 查询。
+
+- 所有权转移使用独立路径 `/api/maichart/{chartId}/transfer`。GET 查看现有申请和防伪令牌，子路径 `search` 查询接收人，POST 提交 `userId` 和 `keepOriginalOwnerAsCoauthor`。默认完全交接，勾选后原上传者保留共同作者署名。
+- 受邀账号通过 `GET transfer/{eventId}` 查看交接条件，手动确认或拒绝才 POST 到 `transfer/{eventId}/decision`。重发用 `POST transfer/{eventId}/resend`，撤回用 `DELETE transfer/{eventId}`。转移和共同作者的邮件凭证不可互用。
+- 接收后清除待确认的共同作者邀请及新上传者的重复署名，其他已接受署名保留。若无法保留原上传者署名，服务端返回 409 和业务码 40002，不会挤掉其他作者。
 
 ## 认证
 
