@@ -26,6 +26,7 @@ const UserProfilePage = lazy(() => import('./pages/user/ProfilePage'));
 const MiniGamePage = lazy(() => import('./pages/MiniGamePage'));
 const UserScoresPage = lazy(() => import('./pages/user/ScoresPage'));
 const UserCollectionsPage = lazy(() => import('./pages/user/CollectionsPage'));
+const CoauthorPage = lazy(() => import('./pages/CoauthorPage'));
 const QRAuthPage = lazy(() => import('./pages/QRAuthPage'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
 const CollectionsHirobaPage = lazy(() => import('./pages/collection/HirobaPage'));
@@ -90,6 +91,7 @@ function AppRoutes() {
           <Route path="/user/profile" element={<UserProfilePage />} />
           <Route path="/user/scores" element={<UserScoresPage />} />
           <Route path="/user/collections" element={<UserCollectionsPage />} />
+          <Route path="/coauthor" element={<CoauthorPage />} />
           <Route path="/qrauth" element={<QRAuthPage />} />
         </Route>
       </Routes>

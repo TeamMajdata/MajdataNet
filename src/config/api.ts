@@ -98,6 +98,11 @@ export const endpoints = {
     publictags: (id: string | number) => `${apiroot3}/maichart/${id}/publictags`,
     prefix: (id: string | number) => `${apiroot3}/maichart/${id}`,
   },
+  coauthor: {
+    list: (chart: string) => `${apiroot3}/maichart/${encodeURIComponent(chart)}/coauthors`,
+    item: (chart: string, event: string) => `${apiroot3}/maichart/${encodeURIComponent(chart)}/coauthors/${encodeURIComponent(event)}`,
+    search: (chart: string, q: string) => `${apiroot3}/maichart/${encodeURIComponent(chart)}/coauthors/search?q=${encodeURIComponent(q)}`,
+  },
   machine: {
     authInfo: (authId: string) => `${apiroot3}/machine/auth/info?auth-id=${encodeURIComponent(authId)}`,
     authPermit: (authId: string) => `${apiroot3}/machine/auth/permit?auth-id=${encodeURIComponent(authId)}`,
