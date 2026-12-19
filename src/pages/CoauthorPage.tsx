@@ -10,7 +10,8 @@ import { CARD_SURFACE_CLASS } from '@/components/ui/surface';
 import { endpoints } from '@/config/api';
 import { useUserContext } from '@/hooks';
 import { apiFetcher } from '@/utils/apiClient';
-import { changeCredit, forgetTicket, invitationKey, refreshCredit, ticketFor, type Invitation } from '@/utils/coauthor';
+import { changeCredit, refreshCredit, type Invitation } from '@/utils/coauthor';
+import { forgetTicket, invitationKey, ticketFor } from '@/utils/chartInvitation';
 import { stripTmpTags } from '@/utils/richTextUtils';
 
 /** Opening the email only previews the credit. The two buttons are the only decision triggers. */
@@ -33,7 +34,7 @@ export default function CoauthorPage() {
 function Decision({ chart, event }: { chart: string; event: string }) {
   const { t } = useTranslation();
   const { user } = useUserContext();
-  const key = invitationKey(chart, event);
+  const key = invitationKey('coauthor', chart, event);
   const { data: preview, error, isLoading, mutate } = useSWR<Invitation>(key ? [key, user?.id] : null, ([path]) => apiFetcher(path), {
     shouldRetryOnError: false, revalidateOnFocus: false, dedupingInterval: 0,
   });
@@ -42,7 +43,7 @@ function Decision({ chart, event }: { chart: string; event: string }) {
   // A decline removes the event. Keep the receipt only until the user leaves this page.
   const [declined, setDeclined] = useState<Invitation | null>(null);
   const data = declined ?? preview;
-  const ticket = ticketFor(chart, event);
+  const ticket = ticketFor('coauthor', chart, event);
   if (isLoading) return <SectionLoading />;
   const accepted = data?.status === 'Accepted';
   const closed = declined !== null;

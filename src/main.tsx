@@ -1,4 +1,4 @@
-import { captureInvitation } from './utils/coauthor'
+import { captureInvitation } from './utils/chartInvitation'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'

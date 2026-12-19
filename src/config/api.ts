@@ -100,6 +100,11 @@ export const endpoints = {
     publictags: (id: string | number) => `${apiroot3}/maichart/${id}/publictags`,
     prefix: (id: string | number) => `${apiroot3}/maichart/${id}`,
   },
+  transfer: {
+    list: (chart: string) => `${apiroot3}/maichart/${encodeURIComponent(chart)}/transfer`,
+    item: (chart: string, event: string) => `${apiroot3}/maichart/${encodeURIComponent(chart)}/transfer/${encodeURIComponent(event)}`,
+    search: (chart: string, q: string) => `${apiroot3}/maichart/${encodeURIComponent(chart)}/transfer/search?q=${encodeURIComponent(q)}`,
+  },
   coauthor: {
     list: (chart: string) => `${apiroot3}/maichart/${encodeURIComponent(chart)}/coauthors`,
     item: (chart: string, event: string) => `${apiroot3}/maichart/${encodeURIComponent(chart)}/coauthors/${encodeURIComponent(event)}`,

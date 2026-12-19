@@ -16,6 +16,7 @@ import type { Song, TagManageWidgetRef } from '@/types';
 import { Link, useNavigate } from 'react-router-dom';
 import { LuDownload, LuTag, LuTrash2, LuUserPlus } from 'react-icons/lu';
 import CoauthorDialog from './CoauthorDialog';
+import TransferDialog from './TransferDialog';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import MarqueeText from '@/components/ui/MarqueeText';
 import { RANK_BADGE_CLASS } from '@/components/score/rankBadge';
@@ -145,7 +146,7 @@ const COVER_BUTTON = 'grid place-items-center bg-black/60 hover:bg-black/80 back
 const ManageActions = memo(function ManageActions({ songid, title }: { songid: string; title: string }) {
   const { t } = useTranslation();
   const tagWidget = useRef<TagManageWidgetRef>(null);
-  const [managing, setManaging] = useState(false);
+  const [mode, setMode] = useState<'credits' | 'transfer' | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -173,10 +174,11 @@ const ManageActions = memo(function ManageActions({ songid, title }: { songid: s
 
   return (
     <>
-      <button type="button" className={COVER_BUTTON} onClick={() => setManaging(true)} aria-label={t('user/Coauthors.Manage')} title={t('user/Coauthors.Manage')}>
+      <button type="button" className={COVER_BUTTON} onClick={() => setMode('credits')} aria-label={t('user/Coauthors.Manage')} title={t('user/Coauthors.Manage')}>
         <LuUserPlus aria-hidden="true" className="w-3.5 h-3.5" />
       </button>
-      {managing && <CoauthorDialog chart={songid} title={title} onClose={() => setManaging(false)} />}
+      {mode === 'credits' && <CoauthorDialog chart={songid} title={title} onClose={() => setMode(null)} onSwitch={() => setMode('transfer')} />}
+      {mode === 'transfer' && <TransferDialog chart={songid} title={title} onClose={() => setMode(null)} onSwitch={() => setMode('credits')} />}
       <button type="button" className={COVER_BUTTON} onClick={() => tagWidget.current?.openWindow()} aria-label={t("song/SongCard.Tags")} title={t("song/SongCard.Tags")}>
         <LuTag aria-hidden="true" className="w-3.5 h-3.5" />
       </button>

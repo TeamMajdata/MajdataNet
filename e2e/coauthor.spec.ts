@@ -95,13 +95,24 @@ async function fixture(page: Page, current: typeof owner, initial: Entry[] | Ent
 
 for (const size of ['desktop', 'mobile']) {
   test(size + ': co-author selection, confirmation and withdrawal', async ({ page }) => {
+    const profileLookups: string[] = [];
+    page.on('request', req => {
+      const path = new URL(req.url());
+      if (path.pathname.endsWith('/account/profile') && path.searchParams.get('username') === recipient.username) {
+        profileLookups.push(path.pathname);
+      }
+    });
     const writes = await fixture(page, owner, null);
     await page.goto('/user/charts');
     await page.getByRole('button', { name: labels.Manage }).click();
     const modal = page.getByRole('dialog');
     await modal.getByRole('searchbox').fill(recipient.username.slice(0, -1));
     await modal.getByRole('button', { name: new RegExp(recipient.username) }).click();
-    await expect(modal.getByText(recipient.introduction)).toBeVisible();
+    await expect(modal.getByRole('button', { name: labels.Send })).toBeVisible();
+    await expect(modal.getByText(recipient.nickname, { exact: true }).first()).toBeVisible();
+    await expect(modal.getByTitle('@' + recipient.username)).toBeVisible();
+    await expect(modal.getByText(recipient.introduction)).toHaveCount(0);
+    expect(profileLookups).toEqual([]);
     expect(writes).toEqual([]);
     await modal.getByRole('button', { name: labels.Send }).click();
     await modal.getByRole('button', { name: labels.Withdraw }).click();
@@ -325,4 +336,121 @@ test('desktop: a stale withdrawal refreshes the list without removing the newly 
   await dialog.getByRole('button', { name: labels.Withdraw }).click();
   await expect(row(pending).getByRole('button', { name: labels.RemoveShort })).toBeVisible();
   expect(writes).toEqual(['DELETE ' + base + '/' + pending.eventId + '?status=Pending']);
+});
+
+const transfer = zh['user/Transfer'];
+const transferBase = '/api3/api/maichart/' + chartId + '/transfer';
+const transferUrl = '/transfer?chartId=' + chartId + '&eventId=' + eventId + '#ticket=' + proof;
+
+/** This route is deliberately independent of the credit list, including its own request token. */
+async function transferFixture(page: Page, options: { keep?: boolean; accept?: boolean; loggedIn?: boolean } = {}) {
+  const manager = options.accept === undefined;
+  const creditWrites = await fixture(page, manager ? owner : recipient, 'Accepted', { loggedIn: options.loggedIn });
+  const writes: string[] = [];
+  const csrfToken = randomUUID();
+  const offer = { eventId, recipientId: recipient.id, user: recipient, keepOriginalOwnerAsCoauthor: !!options.keep };
+  let pending = !manager;
+  await page.route('**/api3/api/maichart/' + chartId + '/**', async route => {
+    const req = route.request();
+    const { pathname, searchParams } = new URL(req.url());
+    if (!pathname.startsWith(transferBase)) return route.fallback();
+    expect(req.url()).not.toContain(proof);
+    const path = pathname.slice(transferBase.length);
+    if (req.method() === 'GET') {
+      if (path === '/search') {
+        expect(recipient.username.startsWith(searchParams.get('q') ?? '')).toBe(true);
+        return route.fulfill({ json: [recipient] });
+      }
+      if (!path) return route.fulfill({ json: { csrfToken, pending: pending ? offer : null } });
+      if (path !== '/' + eventId || !pending) return route.fulfill({ status: 404 });
+      return route.fulfill({ json: { ...chart, csrfToken, keepOriginalOwnerAsCoauthor: !!options.keep } });
+    }
+    expect(req.headers().requestverificationtoken).toBe(csrfToken);
+    writes.push(req.method() + ' ' + pathname);
+    if (!path && req.method() === 'POST') {
+      expect(req.postDataJSON()).toEqual({ userId: recipient.id, keepOriginalOwnerAsCoauthor: !!options.keep });
+      pending = true;
+      return route.fulfill({ status: 201, json: { eventId } });
+    }
+    if (path === '/' + eventId + '/resend') return route.fulfill({ status: 202 });
+    if (path === '/' + eventId + '/decision') {
+      expect(req.postDataJSON()).toEqual({ ticket: proof, accept: options.accept });
+    } else {
+      expect(path).toBe('/' + eventId);
+      expect(req.method()).toBe('DELETE');
+    }
+    pending = false;
+    return route.fulfill({ status: 204 });
+  });
+  return { writes, creditWrites };
+}
+
+for (const size of ['desktop', 'mobile']) {
+  for (const keep of [false, true]) {
+    test(size + ': owner offers the selected terms and withdraws (keep=' + keep + ')', async ({ page }) => {
+      const { writes, creditWrites } = await transferFixture(page, { keep });
+      const { dialog } = await openManager(page);
+      const tab = dialog.getByRole('button', { name: transfer.Title, exact: true });
+      await tab.click();
+      await dialog.getByRole('searchbox').fill(recipient.username);
+      await dialog.getByRole('button', { name: new RegExp(recipient.username) }).click();
+      const toggle = dialog.getByRole('checkbox');
+      await expect(toggle).not.toBeChecked();
+      if (keep) await toggle.check();
+      await expect(dialog.getByText(keep ? transfer.Kept : transfer.Gone)).toBeVisible();
+      await expect(dialog.getByText(recipient.introduction)).toHaveCount(0);
+      await expect(dialog.getByTitle('@' + recipient.username)).toBeVisible();
+      expect(writes).toEqual([]);
+      await dialog.getByRole('button', { name: transfer.Send }).click();
+      await expect(dialog.getByText(transfer.Pending)).toBeVisible();
+      await expect(dialog.getByText(keep ? transfer.Kept : transfer.Gone)).toBeVisible();
+      await dialog.getByRole('button', { name: labels.Resend }).click();
+      await dialog.getByRole('button', { name: transfer.Withdraw }).click();
+      await expect(dialog.getByText(transfer.WithdrawHint)).toBeVisible();
+      await dialog.getByRole('button', { name: transfer.Withdraw }).click();
+      await expect(dialog.getByRole('searchbox')).toBeVisible();
+      expect(creditWrites).toEqual([]);
+      expect(writes).toEqual(['POST ' + transferBase, 'POST ' + transferBase + '/' + eventId + '/resend',
+        'DELETE ' + transferBase + '/' + eventId]);
+    });
+  }
+
+  test(size + ': recipient sees the exact terms before a manual decision', async ({ page }) => {
+    const accept = size === 'desktop';
+    const keep = size === 'mobile';
+    const { writes, creditWrites } = await transferFixture(page, { keep, accept, loggedIn: size === 'mobile' });
+    await page.goto(transferUrl);
+    if (size === 'desktop') {
+      await page.locator('input[name=username]').fill(recipient.username);
+      expect(decodeURIComponent(page.url())).not.toContain(proof);
+      await page.locator('input[name=password]').fill('test-only');
+      await page.locator('form button[type=submit]').click();
+    }
+    const choice = page.getByRole('button', { name: accept ? transfer.Accept : labels.Decline });
+    await expect(choice).toBeVisible();
+    await expect(page.getByText(keep ? transfer.Preserved : transfer.NotPreserved, { exact: false })).toBeVisible();
+    expect(page.url()).not.toContain(proof);
+    expect(writes).toEqual([]);
+    await choice.click();
+    await expect(page.getByText(accept ? transfer.Accepted : transfer.Declined)).toBeVisible();
+    expect(creditWrites).toEqual([]);
+    expect(writes).toEqual(['POST ' + transferBase + '/' + eventId + '/decision']);
+  });
+}
+
+test('desktop: changing management modes clears search and selection without submitting', async ({ page }) => {
+  const { writes, creditWrites } = await transferFixture(page);
+  const { dialog } = await openManager(page);
+  await dialog.getByRole('searchbox').fill(recipient.username);
+  await expect(dialog.getByRole('button', { name: new RegExp(recipient.username) })).toBeDisabled();
+  await dialog.getByRole('button', { name: transfer.Title, exact: true }).click();
+  await expect(dialog.getByRole('searchbox')).toHaveValue('');
+  await dialog.getByRole('searchbox').fill(recipient.username);
+  await dialog.getByRole('button', { name: new RegExp(recipient.username) }).click();
+  await dialog.getByRole('checkbox').check();
+  await dialog.getByRole('button', { name: labels.Back }).click();
+  await dialog.getByRole('button', { name: transfer.Credits, exact: true }).click();
+  await expect(dialog.getByRole('searchbox')).toHaveValue('');
+  expect(writes).toEqual([]);
+  expect(creditWrites).toEqual([]);
 });
