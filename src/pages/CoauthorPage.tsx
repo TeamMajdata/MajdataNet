@@ -34,15 +34,18 @@ function Decision({ chart, event }: { chart: string; event: string }) {
   const { t } = useTranslation();
   const { user } = useUserContext();
   const key = invitationKey(chart, event);
-  const { data, error, isLoading, mutate } = useSWR<Invitation>(key ? [key, user?.id] : null, ([path]) => apiFetcher(path), {
+  const { data: preview, error, isLoading, mutate } = useSWR<Invitation>(key ? [key, user?.id] : null, ([path]) => apiFetcher(path), {
     shouldRetryOnError: false, revalidateOnFocus: false, dedupingInterval: 0,
   });
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  // A decline removes the event. Keep the receipt only until the user leaves this page.
+  const [declined, setDeclined] = useState<Invitation | null>(null);
+  const data = declined ?? preview;
   const ticket = ticketFor(chart, event);
   if (isLoading) return <SectionLoading />;
   const accepted = data?.status === 'Accepted';
-  const closed = data?.status === 'Cancelled';
+  const closed = declined !== null;
   const unavailable = !data || error || (!ticket && !closed && !accepted);
 
   async function decide(accept: boolean) {
@@ -52,7 +55,12 @@ function Decision({ chart, event }: { chart: string; event: string }) {
     try {
       await changeCredit(key + '/decision', data.csrfToken, { ticket, accept });
       forgetTicket();
-      await mutate({ ...data, status: accept ? 'Accepted' : 'Cancelled' }, false);
+      if (accept) {
+        await mutate({ ...data, status: 'Accepted' }, false);
+      } else {
+        setDeclined(data);
+        await mutate(undefined, false);
+      }
       refreshCredit(chart);
     } catch {
       setFailed(true);

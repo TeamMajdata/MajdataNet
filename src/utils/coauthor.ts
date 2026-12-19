@@ -22,7 +22,7 @@ export interface Invitation {
   artist: string;
   designer: string;
   uploader: string;
-  status: Credit['status'] | 'Cancelled';
+  status: Credit['status'];
   csrfToken: string;
 }
 

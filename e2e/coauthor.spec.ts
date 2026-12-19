@@ -15,7 +15,7 @@ const recipient = { username: 'Bob', nickname: '白夜', avatarId: 'bob', id: ne
 const chart = { id: chartId, title: 'Starlight Resonance', artist: 'Aster', uploader: owner.username, designer: 'Alice × Bob',
   levels: ['3', '6', '9', '12', '13+', '', ''], hash: 'test', tags: [], publicTags: [], timestamp: '2026-10-10T00:00:00Z' };
 
-type Entry = { user: typeof owner; userId: string; eventId: string; status: 'Pending' | 'Accepted' | 'Cancelled' };
+type Entry = { user: typeof owner; userId: string; eventId: string; status: 'Pending' | 'Accepted' };
 
 function credit(user: typeof owner, status: Entry['status'], id: string = randomUUID()): Entry {
   return { user, userId: user.id, eventId: id, status };
@@ -24,7 +24,7 @@ function credit(user: typeof owner, status: Entry['status'], id: string = random
 /** Serve fictional accounts and local images. No request reaches a live API or mail server. */
 async function fixture(page: Page, current: typeof owner, initial: Entry[] | Entry['status'] | null,
   { loggedIn = true, maxCredits, previewDecision }: { loggedIn?: boolean; maxCredits?: number; previewDecision?: boolean } = {}) {
-  const entries = Array.isArray(initial) ? initial : initial ? [credit(recipient, initial, eventId)] : [];
+  const entries = Array.isArray(initial) ? [...initial] : initial ? [credit(recipient, initial, eventId)] : [];
   const limit = maxCredits ?? entries.length + 1;
   const writes: string[] = [];
   await page.addInitScript(() => localStorage.setItem('languageChoice', 'zh'));
@@ -57,16 +57,16 @@ async function fixture(page: Page, current: typeof owner, initial: Entry[] | Ent
     if (path.endsWith('/maichart/list')) return route.fulfill({ json: u.searchParams.get('page') === '0' ? [chart] : [] });
     if (path.endsWith('/interactsum')) return route.fulfill({ json: [{ chartId, plays: 123, score: 40, comments: 5, myVote: 0 }] });
     if (path.startsWith(base)) {
-      const active = entries.filter(e => e.status !== 'Cancelled');
       const event = entries.find(e => path.split('/').includes(e.eventId));
       const isUploader = current.id === owner.id;
       if (req.method() === 'GET') {
         if (path.endsWith('/search')) {
-          const users = [recipient, ...active.filter(e => e.userId !== recipient.id).map(e => e.user)];
+          const users = [recipient, ...entries.filter(e => e.userId !== recipient.id).map(e => e.user)];
           return route.fulfill({ json: users.filter(user => user.username.startsWith(u.searchParams.get('q') ?? '')) });
         }
         if (event) return route.fulfill({ json: { ...chart, status: event.status, csrfToken: 'csrf' } });
-        const visible = isUploader ? active : active.filter(e => e.userId === current.id);
+        if (path !== base) return route.fulfill({ status: 404 });
+        const visible = isUploader ? entries : entries.filter(e => e.userId === current.id);
         return route.fulfill({ json: { isUploader, maxCredits: limit, csrfToken: 'csrf', entries: visible } });
       }
       expect(req.headers().requestverificationtoken).toBe('csrf');
@@ -80,10 +80,11 @@ async function fixture(page: Page, current: typeof owner, initial: Entry[] | Ent
       if (path.endsWith('/decision')) {
         expect(req.postDataJSON().ticket).toBe(proof);
         if (previewDecision !== undefined) expect(req.postDataJSON().accept).toBe(previewDecision);
-        event.status = req.postDataJSON().accept ? 'Accepted' : 'Cancelled';
+        if (req.postDataJSON().accept) event.status = 'Accepted';
+        else entries.splice(entries.indexOf(event), 1);
       } else if (req.method() === 'DELETE') {
         if (event.status !== u.searchParams.get('status')) return route.fulfill({ status: 409 });
-        event.status = 'Cancelled';
+        entries.splice(entries.indexOf(event), 1);
       }
       return route.fulfill({ status: 204 });
     }
@@ -127,7 +128,13 @@ test('mobile: declining a credit closes it without accepting', async ({ page }) 
   await page.goto(url + '#ticket=' + proof);
   await page.getByRole('button', { name: labels.Decline }).click();
   await expect(page.getByText(labels.Closed)).toBeVisible();
-  expect(writes).toHaveLength(1);
+  await page.goto('about:blank');
+  const preview = page.waitForResponse(response => new URL(response.url()).pathname === base + '/' + eventId);
+  await page.goto(url + '#ticket=' + proof);
+  expect((await preview).status()).toBe(404);
+  await expect(page.getByText(labels.Invalid)).toBeVisible();
+  await expect(page.getByRole('button', { name: labels.Accept })).toHaveCount(0);
+  expect(writes).toEqual(['POST ' + base + '/' + eventId + '/decision']);
 });
 
 test('desktop: sign-in redirect keeps the email proof only in memory', async ({ page }) => {
@@ -157,7 +164,7 @@ test('desktop: missing mail proof leaves a pending event untouched', async ({ pa
 test('desktop: accepted credits link to the profile and can be left', async ({ page }) => {
   const writes = await fixture(page, recipient, 'Accepted');
   await page.goto('/song?id=' + chartId + '&tab=scores');
-  const link = page.locator('.song-credits').getByRole('link', { name: 'Bob' });
+  const link = page.locator('.song-credits').getByRole('link', { name: recipient.username });
   await expect(link).toHaveAttribute('href', '/space?id=' + recipient.username);
   await expect(page.getByText(labels.Credits, { exact: true })).toBeVisible();
   await page.getByRole('button', { name: labels.Leave }).click();
