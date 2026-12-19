@@ -142,7 +142,8 @@ docs/
 - `/ranking` - 谱面排行榜
 - `/user-ranking` - 用户排行榜
 - `/user` - 用户主页
-- `/user/charts` - 用户谱面列表
+- `/user/charts` - 上传者管理谱面及共同作者
+- `/coauthor?chartId=…&eventId=…` - 共同作者邮件确认页，需登录受邀账号
 - `/user/profile` - 用户资料页
 - `/space` - 个人空间
 - `/minigame` - 小游戏页

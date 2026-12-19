@@ -72,7 +72,7 @@ describe('uploaded charts sorting', () => {
 
   it('adds the picked sort to the list request and the URL, like the search page', async () => {
     await render();
-    expect(listCalls()).toContain(endpoints.maichart.listSearchAndSort('uploader:alice', '', 0));
+    expect(listCalls()).toContain(endpoints.maichart.listSearchAndSort('author:alice', '', 0));
 
     await act(async () => container.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!.click());
     const uploadDate = Array.from(document.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]'))
@@ -80,7 +80,7 @@ describe('uploaded charts sorting', () => {
     await act(async () => uploadDate.click());
     await settle();
 
-    expect(listCalls()).toContain(endpoints.maichart.listSearchAndSort('uploader:alice', 'timep', 0));
+    expect(listCalls()).toContain(endpoints.maichart.listSearchAndSort('author:alice', 'timep', 0));
     expect(params()).toContain('sort=5');
   });
 });

@@ -11,7 +11,7 @@ const chart = { id: chartId, title: 'Starlight Resonance', artist: 'Aster', uplo
   levels: ['3', '6', '9', '12', '13+', '', ''], hash: 'test', tags: [], publicTags: [], timestamp: '2026-10-10T00:00:00Z' };
 
 /** Serve fictional accounts and local images. No request reaches a live API or mail server. */
-async function fixture(page: Page, current: typeof owner, initial: 'Pending' | 'Accepted' | null) {
+async function fixture(page: Page, current: typeof owner, initial: 'Pending' | 'Accepted' | null, loggedIn = true) {
   let status: 'Pending' | 'Accepted' | 'Cancelled' | null = initial;
   const writes: string[] = [];
   await page.addInitScript(() => localStorage.setItem('languageChoice', 'zh'));
@@ -22,8 +22,24 @@ async function fixture(page: Page, current: typeof owner, initial: 'Pending' | '
     const path = u.pathname;
     if (!path.startsWith('/api3/')) return route.continue();
     expect(req.url()).not.toContain('secret-proof');
+    if (path.endsWith('/summary')) return route.fulfill({ json: { ...chart, coauthors: status === 'Accepted' ? [recipient] : [] } });
+    if (path.endsWith('/comments')) return route.fulfill({ json: { items: [], total: 0, pageSize: 20 } });
+    if (path.endsWith('/radar')) return route.fulfill({ status: 404 });
+    if (path.endsWith('/interactsum') && req.method() === 'GET') {
+      return route.fulfill({ json: { chartId, plays: 123, score: 40, comments: 0, myVote: 0 } });
+    }
+    if (path.includes('/leaderboard/')) return route.fulfill({ json: { scores: [] } });
+    if (path.includes('/rating/')) return route.fulfill({ json: { chartCount: 0, best: [] } });
+    if (path.includes('/sum/chart/')) return route.fulfill({ json: { players: [] } });
     if (path.endsWith('/image')) return route.fulfill({ path: 'public/events/tsuki.jpg' });
     if (path.includes('/avatar/')) return route.fulfill({ path: path.endsWith('bob') ? 'public/salt.webp' : 'public/icon-192x192.png' });
+    if (path.endsWith('/account/Login')) {
+      loggedIn = true;
+      return route.fulfill({ status: 204 });
+    }
+    if (!loggedIn && path.endsWith('/account/profile') && !u.searchParams.has('username')) {
+      return route.fulfill({ status: 401 });
+    }
     if (path.endsWith('/account/profile')) return route.fulfill({ json: u.searchParams.get('username') === 'Bob' ? recipient : current });
     if (path.endsWith('/maichart/list')) return route.fulfill({ json: u.searchParams.get('page') === '0' ? [chart] : [] });
     if (path.endsWith('/interactsum')) return route.fulfill({ json: [{ chartId, plays: 123, score: 40, comments: 5, myVote: 0 }] });
@@ -89,12 +105,52 @@ test('mobile: declining a credit closes it without accepting', async ({ page }) 
   expect(writes).toHaveLength(1);
 });
 
+test('desktop: sign-in redirect keeps the email proof only in memory', async ({ page }) => {
+  const writes = await fixture(page, recipient, 'Pending', false);
+  await page.goto(url + '#ticket=secret-proof');
+  await page.locator('input[name=username]').fill('Bob');
+  expect(page.url()).toContain('/login?redirect=');
+  expect(decodeURIComponent(page.url())).not.toContain('secret-proof');
+  await page.locator('input[name=password]').fill('test-only');
+  await page.locator('form button[type=submit]').click();
+  const accept = page.getByRole('button', { name: '同意成为共同作者' });
+  await expect(accept).toBeVisible();
+  expect(writes).toEqual([]);
+  await accept.click();
+  await expect(page.getByText('你已成为共同作者')).toBeVisible();
+  expect(writes).toEqual(['POST ' + base + '/' + eventId + '/decision']);
+});
+
 test('desktop: missing mail proof leaves a pending event untouched', async ({ page }) => {
   const writes = await fixture(page, recipient, 'Pending');
   await page.goto(url);
   await expect(page.getByText('无法打开邀请')).toBeVisible();
   await expect(page.getByRole('button', { name: '同意成为共同作者' })).toHaveCount(0);
   expect(writes).toEqual([]);
+});
+
+test('desktop: accepted credits link to the profile and can be left', async ({ page }) => {
+  const writes = await fixture(page, recipient, 'Accepted');
+  await page.goto('/song?id=' + chartId + '&tab=scores');
+  const link = page.locator('.song-credits').getByRole('link', { name: 'Bob' });
+  await expect(link).toHaveAttribute('href', '/space?id=Bob');
+  await expect(page.getByText('合作谱师', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '退出署名' }).click();
+  expect(writes).toEqual([]);
+  await page.getByRole('alertdialog').getByRole('button', { name: '退出署名' }).click();
+  await expect(link).toHaveCount(0);
+  expect(writes).toEqual(['DELETE ' + base + '/' + eventId + '?status=Accepted']);
+});
+
+test('desktop: profile uses authored charts and totals without exposing owner actions', async ({ page }) => {
+  const reads: string[] = [];
+  page.on('request', req => { reads.push(decodeURIComponent(req.url())); });
+  await fixture(page, recipient, 'Accepted');
+  await page.goto('/space?id=Bob&tab=uploaded');
+  await expect(page.getByText(chart.title).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: '共同作者管理' })).toHaveCount(0);
+  expect(reads.some(path => path.includes('search=author:Bob'))).toBe(true);
+  await expect.poll(() => reads.some(path => path.includes('/by-author/Bob'))).toBe(true);
 });
 
 test('desktop: removing a credit requires a second confirmation', async ({ page }) => {

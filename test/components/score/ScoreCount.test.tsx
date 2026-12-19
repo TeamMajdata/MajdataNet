@@ -37,6 +37,12 @@ it('shows the avatar from the player profile and looks up only players without o
   // 名字照旧显示用户名，不换成昵称
   expect(container.textContent).toContain('player'); expect(container.textContent).not.toContain('Nick');
 });
+it('counts accepted collaborations on the public profile', async () => {
+  const fetch = vi.fn().mockResolvedValue(Response.json({ players: [] }));
+  vi.stubGlobal('fetch', fetch);
+  await render(<ScoreCount includeCollaborations uploader="alice" pageSize={30} />);
+  expect(fetch.mock.calls[0][0]).toBe('/api3/api/maiscore/sum/chart/by-author/alice?page=0&pageSize=30');
+});
 it('filters by uploader through the by-uploader totals endpoint', async () => {
   const fetch = vi.fn().mockResolvedValue(Response.json({ geneTime: '2026-10-01T00:00:00Z', players: [] }));
   vi.stubGlobal('fetch', fetch);

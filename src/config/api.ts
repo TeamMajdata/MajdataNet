@@ -18,6 +18,8 @@ export const endpoints = {
     // 个人 rating 雷达：前 50 个「谱面 + 难度」的加权平均，best 与 account/scores 的元素结构相同
     rating: (username: string) =>
       `${apiroot3}/maiscore/rating/by-username/${encodeURIComponent(username)}`,
+    authorScoreSums: (username: string, page: number, pageSize: number) =>
+      `${apiroot3}/maiscore/sum/chart/by-author/${encodeURIComponent(username)}?page=${page}&pageSize=${pageSize}`,
     scoreSums: (uploader: string, page: number, pageSize: number) =>
       uploader
         ? `${apiroot3}/maiscore/sum/chart/by-uploader/${encodeURIComponent(uploader)}?page=${page}&pageSize=${pageSize}`

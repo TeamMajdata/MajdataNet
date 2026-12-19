@@ -64,5 +64,8 @@ export function changeCredit(url: string, csrfToken: string, body?: unknown, met
 
 export function refreshCredit(chartId: string) {
   void mutate(endpoints.maichart.summary(chartId));
-  void mutate(key => Array.isArray(key) && key[0] === 'credits' && key[1] === chartId);
+  void mutate(key => {
+    if (Array.isArray(key)) return (key[0] === 'credits' && key[1] === chartId) || key[0] === 'author-all';
+    return typeof key === 'string' && (key.includes('search=author%3A') || key.includes('/sum/chart/by-author/'));
+  });
 }

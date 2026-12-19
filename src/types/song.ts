@@ -3,7 +3,11 @@
  */
 
 // 歌曲摘要接口
+import type { UserBrief } from './user';
+
 export interface SongSummary {
+  /** Accepted credits only. Older servers omit this field. */
+  coauthors?: UserBrief[];
   id: string;
   title: string;
   artist: string;
