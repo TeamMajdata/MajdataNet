@@ -2,6 +2,7 @@
  * 活动相关类型定义
  */
 
+import type { UserBrief } from './user';
 
 // 活动类别枚举常量
 export const EventCategory = {
@@ -49,17 +50,12 @@ export interface EventWithTimeInfo extends Event {
   createDateFormatted: string;
 }
 
-// 轮播活动返回结果
-export interface CarouselEventsResult {
-  events: EventWithTimeInfo[];
-  shouldRotate: boolean;
-}
-
 /** Song link resolved from the season collection. */
 export type SeasonChart = string;
 
 export interface PlayHistoryRankingRequest {
-  songhashes: string[];
+  /** 谱面 Id（MaiChart.Id），后端按 PlayHistory.ChartId 查询。 */
+  songIds: string[];
   startTime: string;
   endTime: string;
   scoreType: 'best';
@@ -72,6 +68,8 @@ export interface PlayHistoryRankingEntry {
   totalDXScore: number;
   totalAccDX: number;
   totalAccClassic: number;
+  /** 玩家资料；账号已删除时为 null，旧版后端不返回。 */
+  player?: UserBrief | null;
 }
 
 export interface RankedSeasonEntry extends PlayHistoryRankingEntry {

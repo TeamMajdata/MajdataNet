@@ -3,7 +3,11 @@
  */
 
 // 歌曲摘要接口
+import type { UserBrief } from './user';
+
 export interface SongSummary {
+  /** Accepted credits only. Older servers omit this field. */
+  coauthors?: UserBrief[];
   id: string;
   title: string;
   artist: string;
@@ -25,4 +29,6 @@ export interface Song {
   designer: string;
   levels: string[];
   hash: string;
+  /** 上传时间（ISO 字符串）；列表接口会返回 */
+  timestamp?: string;
 }

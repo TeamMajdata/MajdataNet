@@ -6,22 +6,42 @@
 import { useMemo } from 'react';
 import useSWR from 'swr';
 import { Link } from 'react-router-dom';
-import { CoverPic, Level, LazyLoad } from '@/components';
-import { ChartVoteBadge } from '@/components/song/SongInteraction';
+import { CoverPic, Levels, LazyLoad } from '@/components';
+import MarqueeText from '@/components/ui/MarqueeText';
+import { parseTmpRichText } from '@/utils/richTextUtils';
 import { apiFetcher } from '@/utils/apiClient';
 import { endpoints } from '@/config/api';
 import { getComboState } from '@/utils';
 import { useUsername } from '@/hooks';
-import type { Score, ChartScore } from '@/types';
+import type { Score, ChartScore, ChartLeaderboardResponse, LevelLeaderboardResponse } from '@/types';
+
+type UserRank = { rank: number; total: number };
+
+/** 后端返回的 level hash 是 64 位小写 hex；迁移期的旧成绩可能缺失或为 null */
+function isLevelHash(value: unknown): value is string {
+  return typeof value === 'string' && /^[0-9a-f]{64}$/.test(value);
+}
 
 /**
- * 从谱面成绩列表中查找指定用户的排名
+ * 在单个榜单中查找指定用户的排名
+ */
+function findRankInList(scoreList: ChartScore[] | undefined, target: string): UserRank | null {
+  if (!Array.isArray(scoreList)) return null;
+
+  const rankIndex = scoreList.findIndex(
+    (score) => score.player?.username?.trim().toLowerCase() === target
+  );
+  return rankIndex === -1 ? null : { rank: rankIndex + 1, total: scoreList.length };
+}
+
+/**
+ * 从谱面各难度的成绩列表中查找指定用户的排名：先找 levelIndex 对应的难度，找不到再扫其他难度
  */
 function findUserRank(
   payload: { scores?: ChartScore[][] } | null,
   username: string,
   levelIndex: number
-): { rank: number; total: number } | null {
+): UserRank | null {
   const scores = payload?.scores;
   if (!scores || !Array.isArray(scores)) return null;
 
@@ -32,15 +52,8 @@ function findUserRank(
   ].filter((index) => index >= 0 && index < scores.length);
 
   for (const index of candidateIndexes) {
-    const scoreList = scores[index];
-    if (!Array.isArray(scoreList)) continue;
-
-    const rankIndex = scoreList.findIndex(
-      (score) => score.player?.username?.trim().toLowerCase() === target
-    );
-    if (rankIndex !== -1) {
-      return { rank: rankIndex + 1, total: scoreList.length };
-    }
+    const result = findRankInList(scores[index], target);
+    if (result) return result;
   }
 
   return null;
@@ -48,7 +61,6 @@ function findUserRank(
 
 export interface ScoreCardProps {
   score: Score;
-  showLikeButton?: boolean;
   showComboEffects?: boolean;
   showRank?: boolean;
   rankUsername?: string;
@@ -59,7 +71,6 @@ export interface ScoreCardProps {
  */
 export function ScoreCard({
   score,
-  showLikeButton = true,
   showComboEffects = false,
   showRank = false,
   rankUsername,
@@ -67,23 +78,31 @@ export function ScoreCard({
   const currentUsername = useUsername();
   const targetUsername = rankUsername || currentUsername;
 
-  const { data: chartScores } = useSWR(
-    showRank && targetUsername ? endpoints.maichart.score(score.chartInfo.id) : null,
+  // 成绩带有 level hash（来自 account/scores）时直接查该难度的榜；
+  // 旧成绩或没有 level hash 的数据（如最近游玩）退回按谱面 Id 查各难度的榜
+  const levelHash = isLevelHash(score.levelHash) ? score.levelHash : null;
+  const shouldFetchRank = showRank && !!targetUsername;
+
+  const { data: levelScores } = useSWR<LevelLeaderboardResponse>(
+    shouldFetchRank && levelHash ? endpoints.maiscore.levelLeaderboard(levelHash) : null,
+    apiFetcher
+  );
+  const { data: chartScores } = useSWR<ChartLeaderboardResponse>(
+    shouldFetchRank && !levelHash ? endpoints.maiscore.chartLeaderboard(score.chartInfo.id) : null,
     apiFetcher
   );
 
   // 计算最终使用的排名信息
-  const resolvedRank = useMemo(() => {
-    if (!showRank || !chartScores || !targetUsername) return null;
-    const result = findUserRank(chartScores, targetUsername, score.chartLevel);
-    return result?.rank ?? null;
-  }, [showRank, chartScores, targetUsername, score.chartLevel]);
+  const userRank = useMemo(() => {
+    if (!shouldFetchRank) return null;
+    if (levelHash) {
+      return levelScores ? findRankInList(levelScores.scores, targetUsername.trim().toLowerCase()) : null;
+    }
+    return chartScores ? findUserRank(chartScores, targetUsername, score.chartLevel) : null;
+  }, [shouldFetchRank, levelHash, levelScores, chartScores, targetUsername, score.chartLevel]);
 
-  const resolvedRankTotal = useMemo(() => {
-    if (!showRank || !chartScores || !targetUsername) return null;
-    const result = findUserRank(chartScores, targetUsername, score.chartLevel);
-    return result?.total ?? null;
-  }, [showRank, chartScores, targetUsername, score.chartLevel]);
+  const resolvedRank = userRank?.rank ?? null;
+  const resolvedRankTotal = userRank?.total ?? null;
 
   const comboStateNumber = typeof score.comboState === 'number' ? score.comboState : Number(score.comboState);
   const comboStateText = comboStateNumber > 0 ? getComboState(comboStateNumber) : '';
@@ -110,77 +129,58 @@ export function ScoreCard({
       ? 'bg-gradient-to-r from-blue-500 to-sky-300 text-white shadow-[0_0_12px_rgb(56_189_248/0.42)]'
       : 'bg-white/15 text-white/85';
 
+  // 只保留这次成绩对应的难度，Levels 就会像首页那样显示“Master 14”
+  const playedLevel = score.chartInfo.levels.map((level, index) => (index === score.chartLevel ? level : ''));
+
   return (
-    <LazyLoad height={165} width={352} offset={300}>
+    <LazyLoad height={144} offset={300}>
       <div
-        className={`
-          relative bg-[rgb(var(--background-start)/0.8)] ${comboGlowClass}
-          ${comboCardClass}
-          m-auto p-[0.8rem] border rounded-[10px] w-full max-w-[20rem] h-40 overflow-hidden
-          transition-transform md:hover:-translate-y-1.25 duration-250 ease-in-out
-        `}
+        className={`marquee-host relative flex gap-3 ${comboGlowClass} ${comboCardClass} p-2.5 border rounded-2xl w-full h-36 overflow-hidden ring-1 ring-transparent hover:ring-white/30 transition-shadow duration-200`}
       >
-        <CoverPic id={score.chartInfo.id} />
-        <div className="ml-[8.9rem]">
-          <div className="mb-1.25 font-bold text-base truncate">
-            <Link to={'/song?id=' + score.chartInfo.id}>
-              {score.chartInfo.title}
-            </Link>
-          </div>
-
-          <div className="mb-[0.3rem] text-[0.8rem] truncate italic">
-            <Link to={'/song?id=' + score.chartInfo.id}>
-              {score.chartInfo.artist === '' || score.chartInfo.artist == null
-                ? '-'
-                : score.chartInfo.artist}
-            </Link>
-          </div>
-
-          <div className="mb-2 text-[0.8rem] truncate">
-            <Link to={'/space?id=' + score.chartInfo.uploader}>
-              <img
-                className="inline-block mx-[0.1rem] rounded-[1.3rem] w-[1.3rem] h-[1.3rem] overflow-hidden cursor-pointer select-none"
-                src={endpoints.account.icon(score.chartInfo.uploader)}
-                alt={score.chartInfo.uploader}
-              />
-              {score.chartInfo.designer}
-            </Link>
-          </div>
-
-          <Level
-            level={score.chartLevel.toString()}
-            difficulty={score.chartInfo.levels[score.chartLevel]}
-            songid={score.chartInfo.id}
-            isPlayer={false}
-          />
-
-          <div className="flex flex-wrap items-center gap-1 mt-1">
-            <div
-              className={`float-left m-[0.1rem] h-[1.3rem] overflow-hidden text-[0.8rem] text-center leading-[1.2rem] select-none ${scoreTextClass}`}
-              title={`DX: ${score.acc.dx.toFixed(4)}`}
+        <div className="relative h-full aspect-square shrink-0">
+          <CoverPic id={score.chartInfo.id} to={'/song?id=' + score.chartInfo.id} radiusClassName="rounded-lg" />
+          {/* 榜单名次放在封面左上角，不和准确率挤在一行 */}
+          {resolvedRank && (
+            <span
+              className="top-1.5 left-1.5 absolute bg-linear-to-r from-yellow-300 to-amber-500 shadow-[0_2px_8px_rgb(0_0_0/0.4)] px-1.5 py-0.5 rounded font-bold text-[0.7rem] text-black leading-none pointer-events-none"
+              title={resolvedRankTotal ? `#${resolvedRank} / ${resolvedRankTotal}` : `#${resolvedRank}`}
             >
-              {score.acc.dx.toFixed(4)}
-            </div>
+              #{resolvedRank}
+            </span>
+          )}
+        </div>
+
+        {/* 文字部分与首页歌曲卡片一致：标题、曲师、上传者@谱师，悬停卡片时被截断的文字循环滚动 */}
+        <div className="flex flex-col flex-1 min-w-0">
+          <MarqueeText className="font-bold text-base leading-snug">
+            <Link to={'/song?id=' + score.chartInfo.id}>{parseTmpRichText(score.chartInfo.title)}</Link>
+          </MarqueeText>
+          <MarqueeText className="mt-0.5 text-[0.8rem] text-white/70">
+            <Link to={'/song?id=' + score.chartInfo.id}>
+              {score.chartInfo.artist === '' || score.chartInfo.artist == null ? '-' : score.chartInfo.artist}
+            </Link>
+          </MarqueeText>
+          <MarqueeText className="mt-0.5 text-[0.8rem] text-white/70">
+            <Link to={'/space?id=' + score.chartInfo.uploader} className="hover:underline underline-offset-2 decoration-white/60">
+              {score.chartInfo.uploader + '@' + score.chartInfo.designer}
+            </Link>
+          </MarqueeText>
+
+          {/* 难度标签和首页卡片一样（只有一个难度时显示难度名），Combo 标签跟在后面 */}
+          <div className="flex items-center gap-1.5 mt-1.5 min-w-0 overflow-hidden">
+            <Levels levels={playedLevel} songid={score.chartInfo.id} linkToSong />
             {comboStateText && (
-              <span className={`rounded px-1.5 py-0.5 text-[0.65rem] font-bold leading-none ${comboBadgeClass}`}>
+              <span className={`rounded px-1.5 py-0.5 text-[0.65rem] font-bold leading-none shrink-0 ${comboBadgeClass}`}>
                 {comboStateText}
               </span>
             )}
-            {resolvedRank && (
-              <span
-                className="bg-linear-to-r from-yellow-300 to-amber-500 shadow-[0_0_12px_rgb(251_191_36/0.35)] px-1.5 py-0.5 rounded font-bold text-[0.65rem] text-black leading-none"
-                title={resolvedRankTotal ? `#${resolvedRank} / ${resolvedRankTotal}` : `#${resolvedRank}`}
-              >
-                #{resolvedRank}
-              </span>
-            )}
           </div>
 
-          {showLikeButton && (
-            <div className="flex flex-wrap gap-1 mt-1">
-              <ChartVoteBadge songid={score.chartInfo.id} />
-            </div>
-          )}
+          {/* 达成率单独一行放在底部 */}
+          <span className={`mt-auto font-semibold text-lg tabular-nums leading-tight whitespace-nowrap ${scoreTextClass || 'text-white'}`} title={`DX: ${score.acc.dx.toFixed(4)}`}>
+            {score.acc.dx.toFixed(4)}%
+          </span>
+
         </div>
       </div>
     </LazyLoad>

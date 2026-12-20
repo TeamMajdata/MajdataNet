@@ -106,23 +106,45 @@ src/
 
 public/               # 公共资源
 ├── icons/           # 图标
-├── MiniGame/        # 小游戏资源
-└── WebGLBuild/      # WebGL构建资源
+├── majview/         # 网页预览播放器的皮肤和音效
+└── MiniGame/        # 小游戏资源
+
+docs/
+├── design/          # View / Edit 的设计、交互与控件绑定
+├── analysis/        # 早期分析、交互规格、布局截图
+└── changelog/       # 按日期记录的修复背景与验证
 ```
+
+## 设计文档
+
+- [设计文档索引](docs/design/README.md)：View / Edit 的边界、共同约定和阅读顺序
+- [谱面预览（View）](docs/design/view.md)：架构、播放状态机、控件/手势/媒体键绑定、设置、异常与降级
+- [谱面编辑器（Edit）](docs/design/edit.md)：maidata 数据模型、脏状态与自动保存、快捷键/指针绑定、与预览的契约
+
+早期的交互规格与决策记录在 [docs/analysis/editor-interaction-spec.md](docs/analysis/editor-interaction-spec.md)，
+按日期记录的修复背景在 [docs/changelog](docs/changelog/)。
+
+## 谱面解析
+
+`src/majview/simai.js` 是 [MajSimai](https://github.com/TeamMajdata/MajSimai) 3.0.1 的 JS 移植：`parseChart()` 复刻 `SimaiParser.ParseChart` 的 note 模型、标记与时间计算，`compileChart()` 再把它适配成 MajView 渲染器使用的模型。解析结果由 `test/fixtures/simai/` 里 MajSimai 实机生成的 golden 数据逐项校验，改完解析逻辑先跑 `pnpm test`；需要重新录制 golden 时运行 `pnpm simai:golden`（需要 .NET SDK 和 NuGet 还原）。
+
+滑条的几何形状（箭头位置、朝向和终点箭头）在 `src/majview/generated/paths.json`，由 MajdataPlay 的 `Assets/Prefabs/Game/Slides` 生成：`pnpm majview:paths`，默认读取同级目录下的 MajdataPlay，也可以用参数或 `MAJDATAPLAY_SLIDES` 指定（例如 `node scripts/gen-majview-paths.mjs E:/MajdataPlay/Assets/Prefabs/Game/Slides`）。默认只重算已经存在文件里的形状；MajdataPlay 新增了 prefab（比如 `1v1` 用的 `Star_V_1`）时，把形状名跟在目录参数后面一起传进来。改了布局或升级了皮肤资源后重新生成并跑 `pnpm test`。
 
 ## 路由说明
 
 - `/` - 首页
 - `/login` - 登录页
 - `/register` - 注册页
-- `/edit` - 谱面编辑页
+- `/editor` - 谱面编辑页
 - `/song` - 谱面详情页
 - `/events` - 活动列表页
 - `/eventTag` - 活动标签页
 - `/ranking` - 谱面排行榜
 - `/user-ranking` - 用户排行榜
 - `/user` - 用户主页
-- `/user/charts` - 用户谱面列表
+- `/user/charts` - 上传者管理谱面、共同作者及所有权转移
+- `/coauthor?chartId=…&eventId=…` - 共同作者邮件确认页，需登录受邀账号
+- `/transfer?chartId=…&eventId=…` - 所有权转移邮件确认页，需登录接收账号
 - `/user/profile` - 用户资料页
 - `/space` - 个人空间
 - `/minigame` - 小游戏页

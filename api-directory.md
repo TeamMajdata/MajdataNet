@@ -4,6 +4,19 @@
 后端当前本地检出的 `accounts` 仍是旧协议；核对使用的是 `origin/dev` 中的源码，未更改后端工作区。
 前端分支：`refactor/backend`。浏览器请求保留 `/api3` 代理前缀，以下路径为其后的后端路径。
 
+## 共同作者与所有权
+
+前后端上线时先部署支持共同作者的 API 和前端静态文件，再发送邀请。网站必须像 `/qrauth` 一样，将 `/coauthor` 和 `/transfer` 深链接回退到 SPA 的 `index.html`，保留 `/api3` 的反向代理。
+
+- 管理卡片从 `GET /api/maichart/{chartId}/coauthors` 读取关系，在其下用 `GET search?q=...` 搜用户名，核对搜索结果中的头像、昵称、唯一用户名和账号 ID，不加载个人简介。仅本人上传列表使用管理卡片。
+- 邀请用 `POST coauthors`，重发用 `POST coauthors/{eventId}/resend`。撤回和移除用 `DELETE coauthors/{eventId}?status=Pending|Accepted`。所有写操作携带 Cookie 和对应私有 GET 响应中 csrfToken 的 `RequestVerificationToken` 请求头。
+- 邮件地址栏的 `#ticket` 只在内存保留，登录回跳不带票据。确认页面读取 `GET coauthors/{eventId}`，手动决定时调用 `POST coauthors/{eventId}/decision`。若刷新丢失票据，请从邮件重新进入。
+- 谱面详情使用 summary 的 `coauthors` 公开资料。个人主页用 `search=author:用户名` 和 `/api/maiscore/sum/chart/by-author/{username}` 统计上传及已接受的合作作品，管理页仍按 `uploader:` 查询。
+
+- 所有权转移使用独立路径 `/api/maichart/{chartId}/transfer`。GET 查看现有申请和防伪令牌，子路径 `search` 查询接收人，POST 提交 `userId` 和 `keepOriginalOwnerAsCoauthor`。默认完全交接，勾选后原上传者保留共同作者署名。
+- 受邀账号通过 `GET transfer/{eventId}` 查看交接条件，手动确认或拒绝才 POST 到 `transfer/{eventId}/decision`。重发用 `POST transfer/{eventId}/resend`，撤回用 `DELETE transfer/{eventId}`。转移和共同作者的邮件凭证不可互用。
+- 接收后清除待确认的共同作者邀请及新上传者的重复署名，其他已接受署名保留。若无法保留原上传者署名，服务端返回 409 和业务码 40002，不会挤掉其他作者。
+
 ## 认证
 
 | 操作 | 方法及路径 | 请求 | 返回及页面行为 |
@@ -25,17 +38,19 @@
 - GET `/api/account/profile`：当前用户资料；GET `/api/account/profile?username=...`：公开资料。
 - 字段：`id`、`username`、`nickname`、`email`、`introduction`、`avatarId`、`joinDate`。其他用户的 `email` 为 null。
 - POST `/api/account/profile`：FormData，可提交 `nickname`、`introduction`、`avatar`，返回更新后的资料。
-- GET `/api/avatar/{avatarId}`：头像。有资料对象时直接使用此路径；只有用户名时保留后端仍支持的 `/api/account/icon?username=...` 重定向。
+- GET `/api/avatar/{avatarId}`：头像，前端只用这一个接口（`UserAvatar` 组件 / `useAvatarUrl`）。已知 `avatarId` 时直接使用、不发请求：资料对象自带 `avatarId`；总分榜（`/api/maiscore/sum/...` 的 `players[].player`）、季赛榜（`/api/maiscore/leaderboard/period` 每条的 `player`）和评论（`authorProfile`）附带精简资料 `UserBrief` = `{ id, username, nickname, avatarId }`（未上传头像时 `avatarId` 为 `default`，`nickname` 可能为空串；账号已删除或评论为占位符时为 null）；单曲排行榜 `scores[][].player` 的 `id`、`avatarId` 也已填充。只有谱面上传者（谱面响应不带资料）以及上述资料为 null 或缺失时，才按用户名读 GET `/api/account/profile?username=...` 取 `avatarId`，同名只请求一次并与个人空间共用缓存；用户不存在或无用户名时用 `default`。这些榜单和评论仍显示用户名，不换成昵称。`/api/account/icon?username=...` 仅留给 MajdataPlay，前端不再调用。
 - 头像和简介上传后刷新资料，避免旧头像缓存；昵称用于显示，用户名继续用于链接、归属判断和 API 查询。
-- GET `/api/account/recent?username=...`、GET `/api/account/scores` 的已有调用协议保持兼容。
+- GET `/api/account/recent?username=...` 的已有调用协议保持兼容；GET `/api/account/scores` 的每条成绩增加 `levelHash`（见下文「按 level hash 存储成绩」）。
 
 ## 排行、收藏与评论
 
 | 功能 | 对齐结果 |
 | --- | --- |
 | 全站总分榜 | 改用 GET `/api/maiscore/sum/all?page=0&pageSize=...` |
-| 上传者榜 | 继续使用已实现的 GET `/api/stats/score-sums?uploader=...&page=...&pageSize=...`；新 `/maiscore/sum/chart/by-uploader/...` 仍为空实现，不切换 |
-| 总分返回值 | 从旧数组和 `dxAccSum` 改为 `{ geneTime, players: [{ userId, username, acc: { dx, classic } }] }` |
+| 上传者榜 | 改用 GET `/api/maiscore/sum/chart/by-uploader/{uploader}?page=0&pageSize=...`（`uploader` 作为路径段转义）；旧 `/api/stats/score-sums` 已废弃 |
+| 单曲排行榜/成绩卡排名 | 单曲排行榜用 GET `/api/maiscore/leaderboard/chart/by-id/{chartId}`，响应为 `{ hash, levelHashes, scores }`；成绩卡排名在成绩带 `levelHash` 时用 GET `/api/maiscore/leaderboard/chart/by-level/{levelHash}`，否则退回 `by-id`；旧 GET `/api/maichart/{chartId}/score` 已废弃 |
+| 季赛榜 | 改用 POST `/api/maiscore/leaderboard/period`，请求体用 `songIds`（谱面 Id 数组）；旧 POST `/api/playhistory/ranking` 已废弃 |
+| 总分返回值 | 从旧数组和 `dxAccSum` 改为 `{ geneTime, players: [{ userId, username, acc: { dx, classic }, player }] }`，`player` 为 `UserBrief \| null` |
 | 收藏歌单列表 | GET `/api/account/favorite/collection/list` 返回 `songHashs`，卡片的 `count` 从数组长度计算 |
 | 谱面投票 | PUT `/api/maichart/{chartId}/vote`，JSON `{ value: 1 \| 0 \| -1 }`，返回 `{ score, upvotes, downvotes, myVote }`；旧的 like/dislike Form 接口只保留给游戏客户端 |
 | 列表计数 | GET `/api/maichart/{chartId}/interactsum` 返回 `{ chartId, plays, score, upvotes, downvotes, comments, myVote }`；列表一页用 POST `/api/maichart/interactsum`（请求体为 ID 数组）一次取回 |
@@ -44,13 +59,28 @@
 | 管理员 | 前端用 GET `/api/admin/groups` 是否返回 200 判断当前用户是否为管理员，管理员可移除任何评论 |
 | 单曲排行榜 | `player` 的昵称、头像信息用于显示，用户名用于个人空间链接 |
 
-已核对仍兼容的接口：谱面搜索/排序/详情及文件下载、上传及哈希检查、删除、标签更新、歌单创建/修改/删除/曲目增删、收藏/取消收藏、季赛榜请求和最近游玩数据、机台扫码授权。列表排序新增 `hotp`（热门）与 `topp`（分数），`likep` 不再使用。
+已核对仍兼容的接口：谱面搜索/排序/详情及文件下载、上传及哈希检查、删除、标签更新、歌单创建/删除、收藏/取消收藏、最近游玩数据、机台扫码授权。列表排序新增 `hotp`（热门）与 `topp`（分数），`likep` 不再使用。歌单修改、曲目增删和季赛榜请求已按下文改为谱面 Id。
+
+## 按 level hash 存储成绩（TeamMajdata/mmfcapi#44）
+
+后端改为按各难度 inote 的 SHA-256（level hash）存成绩，按谱面 Id（`MaiChart.Id`）存互动、投票、评论和歌单，契约见后端仓库 `docs/level-hash.md`。前端只使用后端返回的 level hash，不自己计算。
+
+| 功能 | 接口 | 前端的谱面 Id / level hash 来源 |
+| --- | --- | --- |
+| 单曲排行榜 | GET `/api/maiscore/leaderboard/chart/by-id/{chartId}`，响应 `{ hash, levelHashes, scores }`；`levelHashes` 固定 7 项，`scores` 仍为 8 项 | 谱面页 URL 的 `id` |
+| 成绩卡排名 | GET `/api/maiscore/leaderboard/chart/by-level/{levelHash}`，响应 `{ levelHash, scores }`；没有合法 `levelHash`（迁移未完成的旧成绩、最近游玩卡片）时退回 `by-id` | `/api/account/scores` 每条成绩的 `levelHash`；退回时用 `chartInfo.id` |
+| 季赛榜及单曲明细 | POST `/api/maiscore/leaderboard/period`，`songIds` 代替 `songHashes` | 季赛歌单 `songlist` 的 `items`（谱面 Id 数组） |
+| 歌单增删曲目 | 先 GET `songlist` 取当前 `items`，本地增删后 PUT `/api/collection/{id}/modify` 提交完整 `items`；原 POST `/api/collection/{id}/diff` 已移除。是否已收录仍按 `hashlist` 返回的 hash 判断 | 谱面页的谱面 Id |
+| 歌单管理保存 | PUT `/api/collection/{id}/modify`（原为 POST），`items` 为谱面 Id 数组，整体替换并按请求顺序保存 | 原有曲目取 `songlist` 的 `items`，新增曲目取搜索结果的 `id`，不再为取 hash 请求 `summary` |
+| 歌单曲目展示 | GET `/api/collection/{id}/songlist` 的 `items` 为谱面 Id 数组（歌单顺序）；POST `/api/maichart/info`（请求体为 Id 数组）一次取回元信息，按 `items` 的顺序显示，空歌单不请求 | `songlist` 的 `items` |
+
+`hashlist`、`favorite/collection/list` 的响应不变；`songlist` 的 `items` 后来改为谱面 Id 数组（见上表）。谱面信息 `/api/maichart/{chartId}/info`、POST `/api/maichart/info` 新增的 `levelHashes` 前端暂未使用；歌单页只读 POST `/api/maichart/info` 的 `metadata`，其余页面读 `summary`。按谱面查成绩总和的 `/api/maiscore/sum/chart/by-id/{chartId}` 前端目前没有调用点。前端没有提交成绩的地方，`POST /api/maiscore/level/{levelHash}`（请求体须带 `chartId`）只供游戏客户端使用。
 
 ## 需要后端修复的阻碍
 
 以下是目标提交本身的问题，前端未通过修改查询含义、吞掉失败或重复写入来绕过：
 
-1. `src/WebApplication2/Controllers/StatisticsController.cs:34`：`page` 限制为至少 1，但默认值为 0，且服务按 `Skip(page * pageSize)` 做零起点分页。`page=0` 会被校验拒绝，改成 1 会漏掉第一页。影响上传者榜；应允许 `page >= 0`。全站榜已改用允许 0 的新接口。
+1. ~~`src/WebApplication2/Controllers/StatisticsController.cs:34`：`page` 限制为至少 1，但默认值为 0，且服务按 `Skip(page * pageSize)` 做零起点分页。~~ 已解决：上传者榜已改用 `/api/maiscore/sum/chart/by-uploader/{uploader}`，该接口允许 `page >= 0`。
 2. `src/WebApplication2/Controllers/MaiChartApi/InteractController.cs:175`：评论/回复分支声明 `newInteract` 后没有接收 `AddCommentAsync` / `ReplyCommentAsync` 的返回值，写入后仍检查 null 并返回 400。应接收返回值并据此判断结果，否则用户可能因错误提示重复提交。
 3. `src/WebApplication2/Controllers/AccountApi/AccountController.cs:218`：旧的待激活账号登录仍发送激活链接，但 `GET /account/verify` 已移除。前端提示旧账号联系管理员；需要后端提供旧账户迁移或新的激活流程。
 4. `src/WebApplication2/Controllers/CollectionController.cs:209`：空字符串描述被 `SetIf(!string.IsNullOrEmpty(...))` 忽略，现有歌单不能清空描述。需要将“未传字段”与“传入空字符串”区分。资料简介也有相同限制，前端继续禁止空简介提交。

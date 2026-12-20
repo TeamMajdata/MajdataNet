@@ -29,9 +29,23 @@ function createMediaQueryList(query: string): MediaQueryList {
 }
 
 describe('navigation item matching', () => {
-  const rankings = NAVIGATION_ITEMS.find((item) => item.id === 'rankings') as NavigationGroup;
+  // 站内的组（“工具”现在就属于这种：谱面编辑在站内、谱面游玩和文档是外链）
+  const rankings: NavigationGroup = {
+    kind: 'group',
+    id: 'rankings',
+    labelKey: 'shared/Navigation.Rankings',
+    children: [{ kind: 'link', id: 'user-ranking', labelKey: 'shared/Navigation.UserRankingTitle', to: '/ranking/user' }],
+  };
   const originalSongs = NAVIGATION_ITEMS.find((item) => item.id === 'original-songs') as NavigationLink;
-  const documentation = NAVIGATION_ITEMS.find((item) => item.id === 'documentation') as NavigationLink;
+  const tools = NAVIGATION_ITEMS.find((item) => item.id === 'tools') as NavigationGroup;
+  const documentation = tools.children.find((child) => child.id === 'documentation') as NavigationLink;
+
+  it('keeps five top-level entries: the documentation link lives in the tools menu', () => {
+    // en/ja 在 1280px 的顶栏里放不下六项（见 docs/changelog/2026-11-26-header-locale-overflow.md）
+    expect(NAVIGATION_ITEMS).toHaveLength(5);
+    expect(NAVIGATION_ITEMS.map((item) => item.id)).not.toContain('documentation');
+    expect(documentation.to).toBe('https://docs.majdata.net');
+  });
 
   it('marks a group active when one of its children matches', () => {
     expect(isNavigationItemActive(rankings, '/ranking/user', '')).toBe(true);
@@ -98,31 +112,17 @@ describe('Navigation', () => {
     expect(navigationTree?.classList.contains('flex')).toBe(true);
   });
 
-  it('keeps disclosure groups mutually exclusive', () => {
-    renderNavigation();
-
-    const rankings = container.querySelector('[data-navigation-group="rankings"]') as HTMLButtonElement;
-    const tools = container.querySelector('[data-navigation-group="tools"]') as HTMLButtonElement;
-
-    click(rankings);
-    expect(rankings.getAttribute('aria-expanded')).toBe('true');
-
-    click(tools);
-    expect(rankings.getAttribute('aria-expanded')).toBe('false');
-    expect(tools.getAttribute('aria-expanded')).toBe('true');
-  });
-
   it('closes the active layer with Escape and restores focus', () => {
     renderNavigation();
 
     const toggle = container.querySelector('[data-navigation-toggle]') as HTMLButtonElement;
-    const rankings = container.querySelector('[data-navigation-group="rankings"]') as HTMLButtonElement;
+    const tools = container.querySelector('[data-navigation-group="tools"]') as HTMLButtonElement;
     click(toggle);
-    click(rankings);
+    click(tools);
 
     act(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })));
-    expect(rankings.getAttribute('aria-expanded')).toBe('false');
-    expect(document.activeElement).toBe(rankings);
+    expect(tools.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(tools);
 
     act(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })));
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
@@ -133,7 +133,7 @@ describe('Navigation', () => {
     renderNavigation();
 
     click(container.querySelector('[data-navigation-toggle]') as HTMLButtonElement);
-    click(container.querySelector('[data-navigation-group="rankings"]') as HTMLButtonElement);
+    click(container.querySelector('[data-navigation-group="tools"]') as HTMLButtonElement);
     const userRankingLink = container.querySelector('a[href="/ranking/user"]') as HTMLAnchorElement;
     click(userRankingLink);
 

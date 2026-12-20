@@ -2,13 +2,15 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'react-toastify';
 import useSWR from 'swr';
-import { LoadingSpinner, PageLayout } from '@/components';
+import { PageLayout } from '@/components';
+import SectionLoading from '@/components/ui/SectionLoading';
 import EventEditorModal from '@/components/event/EventEditorModal';
 import { endpoints } from '@/config/api';
 import { hasUserGroup, useSessionGroups } from '@/hooks';
 import { getLocale } from '@/i18n';
 import type { Event } from '@/types/event';
 import { apiFetcher, apiRequest } from '@/utils/apiClient';
+import { eventThumbSrc, fallbackToOriginal } from '@/utils/eventImage';
 import { getEventHref } from '@/utils/eventLink';
 import { getCategoryTranslation } from '@/utils/eventsData';
 import { getSeasonStatus } from '@/utils/season';
@@ -90,14 +92,18 @@ export default function EventsAdminPage() {
 
   if (isGroupsLoading) {
     return (
-      <div className="flex justify-center items-center h-screen">
-        <LoadingSpinner size="50px" />
-      </div>
+      <PageLayout>
+        <SectionLoading />
+      </PageLayout>
     );
   }
 
   return (
-    <PageLayout title={t('admin/EventsAdminPage.Title')} showBackToHome={false}>
+    <PageLayout>
+      {/* PageLayout 不再渲染标题，和其他页面一样在页面里自己写 h1 */}
+      <h1 className="m-0 py-5 sm:py-8 font-semibold text-white! text-2xl! sm:text-3xl! text-left! tracking-tight">
+        {t('admin/EventsAdminPage.Title')}
+      </h1>
       {!canManage ? (
         <p className={`${panelClass} m-0 text-[#e5e5e5] text-center`}>{t('admin/EventsAdminPage.NoPermission')}</p>
       ) : (
@@ -126,7 +132,7 @@ export default function EventsAdminPage() {
               <button type="button" className={smallButtonClass} onClick={() => void mutate()}>{t('admin/EventsAdminPage.Retry')}</button>
             </div>
           ) : !events ? (
-            <div className="flex justify-center py-10"><LoadingSpinner size="40px" /></div>
+            <SectionLoading className="py-10" />
           ) : visibleEvents.length === 0 ? (
             <p className="m-0 py-10 text-[#a0a0a0] text-center">{t('admin/EventsAdminPage.NoEvents')}</p>
           ) : (
@@ -136,7 +142,7 @@ export default function EventsAdminPage() {
                 const href = getEventHref(event);
                 return (
                   <li key={event.id} className="flex sm:flex-row flex-col sm:items-center gap-4 bg-white/3 p-3 border border-white/10 rounded-xl">
-                    <img src={event.src} alt={event.alt} loading="lazy"
+                    <img src={eventThumbSrc(event.src)} onError={fallbackToOriginal(event.src)} alt={event.alt} loading="lazy"
                       className="bg-black/30 rounded-lg w-full sm:w-48 object-cover shrink-0" style={{ aspectRatio: '1279 / 372' }} />
                     <div className="flex-1 min-w-0">
                       <div className="flex flex-wrap items-center gap-2 mb-1">

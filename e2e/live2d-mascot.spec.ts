@@ -17,28 +17,33 @@ const songs = Array.from({ length: 6 }, (_, index) => ({
   publicTags: [],
   timestamp: '2026-09-20T00:00:00Z',
 }));
+// A 1×1 transparent PNG: covers and avatars load without depending on any file in public/.
+const placeholderImage = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');
+const interactSummary = (chartId: string) => ({ chartId, plays: 0, score: 0, upvotes: 0, downvotes: 0, comments: 0, myVote: 0 });
 
 async function mockApi(page: Page) {
   await page.route('**/api3/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
-    if (path.endsWith('/image') || path.endsWith('/Icon')) {
-      await route.fulfill({ path: 'public/xxlb.jpg', contentType: 'image/jpeg' });
+    if (path.endsWith('/image') || path.includes('/avatar/')) {
+      await route.fulfill({ body: placeholderImage, contentType: 'image/png' });
       return;
     }
-    const body = path.includes('/account/info') ? {}
+    if (path.endsWith('/maichart/interactsum')) {
+      // The song list reads the counts of a whole page with one POST of the chart IDs.
+      const chartIds = route.request().postDataJSON() as string[];
+      await route.fulfill({ json: chartIds.map(interactSummary) });
+      return;
+    }
+    const body = path.endsWith('/account/profile') ? {}
       : path.endsWith('/maichart/list') ? songs
         : path.endsWith('/summary') ? songs[0]
-          : path.endsWith('/interactsum') ? { likeCount: 0, commentCount: 0, playCount: 0 }
-            : path.endsWith('/score') ? { scores: [] }
-              : [];
+          : path.endsWith('/interactsum') ? interactSummary(path.split('/').at(-2) ?? '')
+            : path.includes('/maiscore/leaderboard/chart/by-id/') ? { scores: [] }
+              // The comment section reads a page object; an array would crash the whole song page.
+              : path.endsWith('/comments') ? { items: [], total: 0, page: 1, pageSize: 20, sort: 'best' }
+                : [];
     await route.fulfill({ json: body });
   });
-  // The player itself is outside this feature; keep its real DOM/stacking surface
-  // without downloading the Unity game or sending play events to the live API.
-  await page.route('**/WebGLBuild/Build.loader.js', (route) => route.fulfill({
-    contentType: 'text/javascript',
-    body: 'window.createUnityInstance = async (_canvas, _config, progress) => { progress(1); return { SendMessage() {}, Quit: async () => {}, SetFullscreen() {} }; };',
-  }));
 }
 
 async function expectNoMascotControls(page: Page) {
@@ -147,7 +152,7 @@ async function monitorMascotContinuity(page: Page) {
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
-    if (!localStorage.getItem('language')) localStorage.setItem('language', 'zh');
+    if (!localStorage.getItem('languageChoice')) localStorage.setItem('languageChoice', 'zh');
   });
   await mockApi(page);
 });
@@ -181,11 +186,11 @@ test('desktop: real model, poke, route persistence and language overlay', async 
   await expect(page).toHaveURL(/chart-events/);
   await expect(mascot.locator('canvas')).toHaveAttribute('data-identity', 'original');
   expect(modelLoads).toBe(initialModelLoads);
-  await page.getByRole('button', { name: '语言设置' }).click();
-  await expect(page.locator('#language-select')).toBeVisible();
-  const aboveMascot = await page.locator('#language-select').evaluate((select) => {
+  await page.getByRole('button', { name: '语言', exact: true }).click();
+  await expect(page.getByRole('menu')).toBeVisible();
+  const aboveMascot = await page.getByRole('menuitemradio', { name: 'English' }).evaluate((select) => {
     const box = select.getBoundingClientRect();
-    return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === select;
+    return select.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
   });
   expect(aboveMascot).toBe(true);
   await page.screenshot({ path: info.outputPath('desktop-language-overlay.png') });
@@ -362,12 +367,11 @@ for (const language of ['zh', 'en', 'ja', 'ko']) {
     const locale = JSON.parse(readFileSync(new URL(`../src/locales/${language}.json`, import.meta.url), 'utf8'));
     const phrases = locale['shared/Live2DMascot'];
     // The global language control updates the same mounted mascot instance.
-    await page.locator('button').filter({ hasText: '🌐' }).click();
-    await page.locator('#language-select').selectOption(language);
+    await page.getByRole('button', { name: '语言', exact: true }).click();
+    await page.locator(`[role=menuitemradio][lang|='${language}']`).click();
     await expect(mascot).toHaveAttribute('aria-label', phrases.Name);
     await expect(page.getByTestId('mascot-poke')).toHaveAttribute('aria-label', phrases.Poke);
-    await page.locator('button').filter({ hasText: '×' }).last().click();
-    await expect(page.locator('#language-select')).toHaveCount(0);
+    await expect(page.getByRole('menu')).toHaveCount(0);
     await page.getByTestId('mascot-poke').focus();
     await page.keyboard.press('Space');
     await expect(page.getByTestId('mascot-dialogue')).toBeVisible();
@@ -452,34 +456,6 @@ test('desktop: fullscreen and mobile resize release then restore the model', asy
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(mascot).toHaveAttribute('data-model-status', 'ready');
   expect(errors).toEqual([]);
-});
-
-test('desktop: player surface stays above the mascot', async ({ page }, info) => {
-  test.skip(info.project.name !== 'desktop');
-  await page.goto('/song?id=mascot-test-0');
-  const mascot = page.getByTestId('live2d-mascot');
-  await expect(mascot).toHaveAttribute('data-model-status', 'ready');
-  await page.locator('button').filter({ has: page.locator('svg[height="120px"]') }).click();
-  const player = page.locator('div.z-100').filter({ has: page.locator('canvas') }).last();
-  await expect(player).toBeVisible();
-  const playerBox = (await player.boundingBox())!;
-  const pokeBox = (await page.getByTestId('mascot-poke').boundingBox())!;
-  await page.mouse.move(pokeBox.x + pokeBox.width / 2, pokeBox.y + pokeBox.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(playerBox.x + playerBox.width / 2, playerBox.y + playerBox.height / 2, { steps: 15 });
-  await page.mouse.up();
-  const layer = await player.evaluate((element) => {
-    const rect = element.getBoundingClientRect();
-    const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
-    const parents = [];
-    for (let parent: HTMLElement | null = element; parent; parent = parent.parentElement) {
-      const style = getComputedStyle(parent);
-      parents.push({ tag: parent.tagName, class: parent.className, z: style.zIndex, position: style.position, filter: style.filter, backdrop: style.backdropFilter, transform: style.transform, opacity: style.opacity, isolation: style.isolation });
-    }
-    return { clear: element.contains(hit), hit: hit?.outerHTML.slice(0, 350), parents };
-  });
-  expect(layer.clear, JSON.stringify(layer, null, 2)).toBe(true);
-  await page.screenshot({ path: info.outputPath('desktop-player-layer.png') });
 });
 
 test('desktop: a moc3 arriving after the timeout cannot access a destroyed framework', async ({ page }, info) => {
