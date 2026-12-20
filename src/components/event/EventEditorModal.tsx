@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'react-toastify';
+import Modal from '@/components/ui/Modal';
 import { endpoints } from '@/config/api';
 import { EVENT_CATEGORY_I18N_KEYS, type Event, type EventCategory, type EventType } from '@/types/event';
 import { ApiError, apiRequest } from '@/utils/apiClient';
@@ -11,11 +12,15 @@ import {
 import EventBanner from './EventBanner';
 
 interface EventEditorModalProps {
+  /** 是否显示；关闭动画播完后会调用 onExited。 */
+  open: boolean;
   /** 要编辑的活动；不传则新建。 */
   event?: Event;
   /** 已有活动的 ID，新建时用来提前发现重复。 */
   existingIds: ReadonlySet<string>;
   onClose: () => void;
+  /** 关闭动画播完，可以卸载这个组件了。 */
+  onExited: () => void;
   onSaved: (event: Event, created: boolean) => void;
 }
 
@@ -47,20 +52,17 @@ function Field({ label, hint, error, children }: { label: string; hint?: string;
   );
 }
 
-/** 新建或编辑一个活动，左侧表单、右侧横幅预览；保存时直接调用 api/event。 */
-export default function EventEditorModal({ event, existingIds, onClose, onSaved }: EventEditorModalProps) {
+/**
+ * 新建或编辑一个活动，左侧表单、右侧横幅预览；保存时直接调用 api/event。
+ * 表单内容在挂载时由 event 初始化，所以每次打开都要重新挂载（由 onExited 通知父组件卸载）。
+ */
+export default function EventEditorModal({ open, event, existingIds, onClose, onExited, onSaved }: EventEditorModalProps) {
   const { t } = useTranslation();
   const creating = event === undefined;
   const [values, setValues] = useState<EventFormValues>(() => (event ? toEventForm(event) : emptyEventForm()));
   const [submitted, setSubmitted] = useState(false);
   const [serverErrors, setServerErrors] = useState<EventFormErrors>({});
   const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => { if (e.key === 'Escape' && !saving) onClose(); };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
-  }, [onClose, saving]);
 
   const errors = useMemo<EventFormErrors>(() => {
     const result = validateEventForm(values);
@@ -117,85 +119,92 @@ export default function EventEditorModal({ event, existingIds, onClose, onSaved 
   };
 
   return (
-    <div className="z-9999 fixed inset-0 flex justify-center items-start bg-black/60 backdrop-blur-sm p-3 sm:p-6 overflow-y-auto" onMouseDown={(e) => { if (e.target === e.currentTarget && !saving) onClose(); }}>
-      <div role="dialog" aria-modal="true" aria-labelledby="event-editor-title" className="bg-[rgb(24,24,30)] shadow-[0_24px_80px_rgba(0,0,0,0.5)] my-auto p-5 sm:p-8 border border-white/10 rounded-2xl w-full max-w-6xl">
-        <h2 id="event-editor-title" className="m-0 mb-6 font-semibold text-[#e5e5e5] text-2xl">
-          {creating ? t('admin/EventsAdminPage.CreateTitle') : t('admin/EventsAdminPage.EditTitle')}
-        </h2>
-        <form
-          className="gap-8 grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
-          noValidate
-          onSubmit={(e) => { e.preventDefault(); void save(); }}
-        >
-          <div className="gap-4 grid sm:grid-cols-2">
-            <Field label={t('admin/EventsAdminPage.FieldId')} hint={t('admin/EventsAdminPage.FieldIdHint')} error={shownError('id')}>
-              <input name="id" className={inputClass} value={values.id} disabled={!creating} autoComplete="off"
-                onChange={(e) => update('id', e.target.value)} />
+    <Modal
+      open={open}
+      onClose={onClose}
+      onExitComplete={onExited}
+      // 保存中不让 Esc 或点遮罩关掉，免得请求还没回来表单就没了
+      dismissible={!saving}
+      scrollable
+      labelledBy="event-editor-title"
+      className="p-5 sm:p-8 max-w-6xl"
+    >
+      <h2 id="event-editor-title" className="m-0 mb-6 font-semibold text-white! text-xl! text-left!">
+        {creating ? t('admin/EventsAdminPage.CreateTitle') : t('admin/EventsAdminPage.EditTitle')}
+      </h2>
+      <form
+        className="gap-8 grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
+        noValidate
+        onSubmit={(e) => { e.preventDefault(); void save(); }}
+      >
+        <div className="gap-4 grid sm:grid-cols-2">
+          <Field label={t('admin/EventsAdminPage.FieldId')} hint={t('admin/EventsAdminPage.FieldIdHint')} error={shownError('id')}>
+            <input name="id" className={inputClass} value={values.id} disabled={!creating} autoComplete="off"
+              onChange={(e) => update('id', e.target.value)} />
+          </Field>
+          <Field label={t('admin/EventsAdminPage.FieldCategory')}>
+            <select name="category" className={inputClass} value={values.category}
+              onChange={(e) => update('category', Number(e.target.value) as EventCategory)}>
+              {EVENT_CATEGORY_I18N_KEYS.slice(1).map((key, index) => (
+                <option key={key} value={index + 1} className="bg-[rgb(24,24,30)]">{t(key)}</option>
+              ))}
+            </select>
+          </Field>
+          <div className="sm:col-span-2">
+            <Field label={t('admin/EventsAdminPage.FieldTitle')} error={shownError('title')}>
+              <input name="title" className={inputClass} value={values.title} onChange={(e) => update('title', e.target.value)} />
             </Field>
-            <Field label={t('admin/EventsAdminPage.FieldCategory')}>
-              <select name="category" className={inputClass} value={values.category}
-                onChange={(e) => update('category', Number(e.target.value) as EventCategory)}>
-                {EVENT_CATEGORY_I18N_KEYS.slice(1).map((key, index) => (
-                  <option key={key} value={index + 1} className="bg-[rgb(24,24,30)]">{t(key)}</option>
-                ))}
-              </select>
-            </Field>
-            <div className="sm:col-span-2">
-              <Field label={t('admin/EventsAdminPage.FieldTitle')} error={shownError('title')}>
-                <input name="title" className={inputClass} value={values.title} onChange={(e) => update('title', e.target.value)} />
-              </Field>
-            </div>
-            <Field label={t('admin/EventsAdminPage.FieldType')}>
-              <select name="type" className={inputClass} value={values.type}
-                onChange={(e) => update('type', e.target.value as EventType)}>
-                {EVENT_TYPES.map((type) => (
-                  <option key={type} value={type} className="bg-[rgb(24,24,30)]">{t(typeLabelKeys[type])}</option>
-                ))}
-              </select>
-            </Field>
-            <Field label={t('admin/EventsAdminPage.FieldAsset')} hint={t(assetHintKeys[values.type])} error={shownError('asset')}>
-              <input name="asset" className={inputClass} value={values.asset} autoComplete="off"
-                onChange={(e) => update('asset', e.target.value)} />
-            </Field>
-            <Field label={t('admin/EventsAdminPage.FieldSrc')} hint={t('admin/EventsAdminPage.FieldSrcHint')} error={shownError('src')}>
-              <input name="src" className={inputClass} value={values.src} autoComplete="off"
-                onChange={(e) => update('src', e.target.value)} />
-            </Field>
-            <Field label={t('admin/EventsAdminPage.FieldAlt')} error={shownError('alt')}>
-              <input name="alt" className={inputClass} value={values.alt} onChange={(e) => update('alt', e.target.value)} />
-            </Field>
-            <Field label={t('admin/EventsAdminPage.FieldStart')} error={shownError('start')}>
-              <input name="start" type="datetime-local" step="1" className={`${inputClass} scheme-dark`} value={values.start}
-                onChange={(e) => update('start', e.target.value)} />
-            </Field>
-            <Field label={t('admin/EventsAdminPage.FieldEnd')} error={shownError('end')}>
-              <input name="end" type="datetime-local" step="1" className={`${inputClass} scheme-dark`} value={values.end}
-                onChange={(e) => update('end', e.target.value)} />
-            </Field>
-            <div className="sm:col-span-2">
-              <Field label={t('admin/EventsAdminPage.FieldDescription')}>
-                <textarea name="description" rows={5} className={`${inputClass} resize-y`} value={values.description}
-                  onChange={(e) => update('description', e.target.value)} />
-              </Field>
-            </div>
           </div>
+          <Field label={t('admin/EventsAdminPage.FieldType')}>
+            <select name="type" className={inputClass} value={values.type}
+              onChange={(e) => update('type', e.target.value as EventType)}>
+              {EVENT_TYPES.map((type) => (
+                <option key={type} value={type} className="bg-[rgb(24,24,30)]">{t(typeLabelKeys[type])}</option>
+              ))}
+            </select>
+          </Field>
+          <Field label={t('admin/EventsAdminPage.FieldAsset')} hint={t(assetHintKeys[values.type])} error={shownError('asset')}>
+            <input name="asset" className={inputClass} value={values.asset} autoComplete="off"
+              onChange={(e) => update('asset', e.target.value)} />
+          </Field>
+          <Field label={t('admin/EventsAdminPage.FieldSrc')} hint={t('admin/EventsAdminPage.FieldSrcHint')} error={shownError('src')}>
+            <input name="src" className={inputClass} value={values.src} autoComplete="off"
+              onChange={(e) => update('src', e.target.value)} />
+          </Field>
+          <Field label={t('admin/EventsAdminPage.FieldAlt')} error={shownError('alt')}>
+            <input name="alt" className={inputClass} value={values.alt} onChange={(e) => update('alt', e.target.value)} />
+          </Field>
+          <Field label={t('admin/EventsAdminPage.FieldStart')} error={shownError('start')}>
+            <input name="start" type="datetime-local" step="1" className={`${inputClass} scheme-dark`} value={values.start}
+              onChange={(e) => update('start', e.target.value)} />
+          </Field>
+          <Field label={t('admin/EventsAdminPage.FieldEnd')} error={shownError('end')}>
+            <input name="end" type="datetime-local" step="1" className={`${inputClass} scheme-dark`} value={values.end}
+              onChange={(e) => update('end', e.target.value)} />
+          </Field>
+          <div className="sm:col-span-2">
+            <Field label={t('admin/EventsAdminPage.FieldDescription')}>
+              <textarea name="description" rows={5} className={`${inputClass} resize-y`} value={values.description}
+                onChange={(e) => update('description', e.target.value)} />
+            </Field>
+          </div>
+        </div>
 
-          <div className="flex flex-col gap-4 min-w-0">
-            <span className="font-medium text-[#e5e5e5] text-sm">{t('admin/EventsAdminPage.Preview')}</span>
-            <EventBanner event={preview} containerClassName="w-full" />
-            <div className="flex justify-end gap-3 mt-auto pt-4">
-              <button type="button" disabled={saving} onClick={onClose}
-                className="bg-white/5 hover:bg-white/10 disabled:opacity-60 px-5 py-2 border border-white/15 rounded-lg text-[#e5e5e5] text-sm cursor-pointer">
-                {t('admin/EventsAdminPage.Cancel')}
-              </button>
-              <button type="submit" disabled={saving}
-                className="bg-[#3b82f6] hover:bg-[#2563eb] disabled:opacity-60 px-5 py-2 border-none rounded-lg font-medium text-white text-sm cursor-pointer">
-                {saving ? t('admin/EventsAdminPage.Saving') : t('admin/EventsAdminPage.Save')}
-              </button>
-            </div>
+        <div className="flex flex-col gap-4 min-w-0">
+          <span className="font-medium text-[#e5e5e5] text-sm">{t('admin/EventsAdminPage.Preview')}</span>
+          <EventBanner event={preview} containerClassName="w-full" />
+          <div className="flex justify-end gap-3 mt-auto pt-4">
+            <button type="button" disabled={saving} onClick={onClose}
+              className="bg-white/5 hover:bg-white/10 disabled:opacity-60 px-5 py-2 border border-white/15 rounded-lg text-[#e5e5e5] text-sm cursor-pointer">
+              {t('admin/EventsAdminPage.Cancel')}
+            </button>
+            <button type="submit" disabled={saving}
+              className="bg-[#3b82f6] hover:bg-[#2563eb] disabled:opacity-60 px-5 py-2 border-none rounded-lg font-medium text-white text-sm cursor-pointer">
+              {saving ? t('admin/EventsAdminPage.Saving') : t('admin/EventsAdminPage.Save')}
+            </button>
           </div>
-        </form>
-      </div>
-    </div>
+        </div>
+      </form>
+    </Modal>
   );
 }

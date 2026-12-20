@@ -1,9 +1,11 @@
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { LazyMotion, MotionGlobalConfig } from 'framer-motion';
 import { SWRConfig } from 'swr';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import EventsAdminPage from '@/pages/admin/EventsAdminPage';
 import type { Event } from '@/types/event';
+import { loadMotionFeatures } from '@/utils/loadMotionFeatures';
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock('react-toastify', () => ({ toast }));
@@ -37,6 +39,7 @@ function fakeBackend(groups: string[], events: Event[]) {
     }
     const id = decodeURIComponent(url.slice('/api3/api/event/'.length));
     if (method === 'DELETE') {
+      if (id === 'locked') return Response.json({ code: -114514, message: 'locked' }, { status: 500 });
       events.splice(events.findIndex((event) => event.id === id), 1);
       return Response.json({ code: 114514, message: 'Ok' });
     }
@@ -47,6 +50,9 @@ function fakeBackend(groups: string[], events: Event[]) {
 let root: Root;
 let container: HTMLDivElement;
 let fetchMock: ReturnType<typeof fakeBackend>;
+// 这里测的是管理流程而不是弹窗动画：跳过动画，弹窗关闭后立刻从页面上移除。
+beforeAll(() => { MotionGlobalConfig.skipAnimations = true; });
+afterAll(() => { MotionGlobalConfig.skipAnimations = false; });
 beforeEach(() => {
   vi.clearAllMocks();
   container = document.createElement('div');
@@ -63,18 +69,23 @@ async function render(groups: string[], events: Event[]) {
   fetchMock = fakeBackend(groups, events);
   vi.stubGlobal('fetch', fetchMock);
   await act(async () => root.render(
-    <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}><EventsAdminPage /></SWRConfig>,
+    <LazyMotion features={loadMotionFeatures} strict>
+      <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}><EventsAdminPage /></SWRConfig>
+    </LazyMotion>,
   ));
   await settle();
 }
 async function settle() {
   await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
 }
-function button(text: string) {
-  return [...container.querySelectorAll('button')].find((item) => item.textContent?.trim() === text)!;
+// 编辑弹窗和删除确认框通过 portal 挂在 document.body 下，不在 container 里。
+function button(text: string, scope: ParentNode = document.body) {
+  return [...scope.querySelectorAll('button')].find((item) => item.textContent?.trim() === text)!;
 }
+const editor = () => document.body.querySelector<HTMLElement>('[role="dialog"]');
+const confirmation = () => document.body.querySelector<HTMLElement>('[role="alertdialog"]');
 function fill(name: string, value: string) {
-  const element = container.querySelector<HTMLInputElement | HTMLSelectElement>(`[name="${name}"]`)!;
+  const element = editor()!.querySelector<HTMLInputElement | HTMLSelectElement>(`[name="${name}"]`)!;
   const prototype = element instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
   act(() => {
     Object.getOwnPropertyDescriptor(prototype, 'value')!.set!.call(element, value);
@@ -104,9 +115,10 @@ describe('EventsAdminPage', () => {
   it('creates an event from the form with times in Beijing time', async () => {
     await render(['eventManager'], [mmfc15]);
     await act(async () => button('新建活动').click());
+    expect(editor()!.getAttribute('aria-modal')).toBe('true');
 
     await act(async () => button('保存').click());
-    expect(container.textContent).toContain('必填');
+    expect(editor()!.textContent).toContain('必填');
     expect(requests('POST')).toHaveLength(0);
 
     fill('id', 'mmfc16');
@@ -125,7 +137,7 @@ describe('EventsAdminPage', () => {
       category: 2, createDate: '2026-12-01T00:00:00+08:00', endDate: expect.stringMatching(/^2026-12-31T23:59:59(\.000)?\+08:00$/), description: '',
     });
     expect(toast.success).toHaveBeenCalledWith('已创建活动');
-    expect(container.querySelector('[role="dialog"]')).toBeNull();
+    expect(editor()).toBeNull();
     expect(container.textContent).toContain('MMFC 16');
   });
 
@@ -135,19 +147,59 @@ describe('EventsAdminPage', () => {
     fill('id', 'mmfc15');
     await act(async () => button('保存').click());
 
-    expect(container.textContent).toContain('这个 ID 已被使用');
+    expect(editor()!.textContent).toContain('这个 ID 已被使用');
     expect(requests('POST')).toHaveLength(0);
   });
 
-  it('deletes an event after confirmation', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+  it('closes the editor without saving when cancelled', async () => {
     await render(['eventManager'], [mmfc15]);
+    await act(async () => button('编辑').click());
+    expect(editor()!.querySelector<HTMLInputElement>('[name="title"]')!.value).toBe('MMFC 15');
 
-    await act(async () => button('删除').click());
+    await act(async () => button('取消', editor()!).click());
     await settle();
 
-    expect(window.confirm).toHaveBeenCalledWith('确定删除活动「MMFC 15」吗？此操作不能撤销。');
+    expect(editor()).toBeNull();
+    expect(fetchMock.mock.calls.every(([, init]) => (init?.method ?? 'GET') === 'GET')).toBe(true);
+  });
+
+  it('deletes an event after confirmation', async () => {
+    await render(['eventManager'], [mmfc15]);
+
+    await act(async () => button('删除', container).click());
+    expect(confirmation()!.textContent).toContain('确定删除活动「MMFC 15」吗？此操作不能撤销。');
+    expect(requests('DELETE')).toHaveLength(0);
+
+    await act(async () => button('删除', confirmation()!).click());
+    await settle();
+
     expect(requests('DELETE')[0][0]).toBe('/api3/api/event/mmfc15');
+    expect(toast.success).toHaveBeenCalledWith('已删除活动');
+    expect(confirmation()).toBeNull();
     expect(container.textContent).toContain('没有符合条件的活动');
+  });
+
+  it('keeps the event when the confirmation is cancelled', async () => {
+    await render(['eventManager'], [mmfc15]);
+
+    await act(async () => button('删除', container).click());
+    await act(async () => button('取消', confirmation()!).click());
+    await settle();
+
+    expect(confirmation()).toBeNull();
+    expect(requests('DELETE')).toHaveLength(0);
+    expect(container.textContent).toContain('MMFC 15');
+  });
+
+  it('keeps the confirmation open when deleting fails', async () => {
+    await render(['eventManager'], [{ ...mmfc15, id: 'locked' }]);
+
+    await act(async () => button('删除', container).click());
+    await act(async () => button('删除', confirmation()!).click());
+    await settle();
+
+    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('删除失败'));
+    expect(confirmation()).not.toBeNull();
+    expect(container.textContent).toContain('MMFC 15');
   });
 });

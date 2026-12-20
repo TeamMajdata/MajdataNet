@@ -5,6 +5,7 @@ import useSWR from 'swr';
 import { PageLayout } from '@/components';
 import SectionLoading from '@/components/ui/SectionLoading';
 import EventEditorModal from '@/components/event/EventEditorModal';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { endpoints } from '@/config/api';
 import { hasUserGroup, useSessionGroups } from '@/hooks';
 import { getLocale } from '@/i18n';
@@ -46,8 +47,12 @@ export default function EventsAdminPage() {
   });
   const [keyword, setKeyword] = useState('');
   const [status, setStatus] = useState<StatusFilter>('all');
+  // 两个弹窗都是“对象”和“是否显示”分开存：关闭时先播退出动画，期间内容不能变空。
   const [editing, setEditing] = useState<Editing>(null);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<Event | null>(null);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   // 页面打开期间固定一个时间点，状态和计数不会在每次渲染时变化。
   const [now] = useState(() => Date.now());
@@ -69,24 +74,37 @@ export default function EventsAdminPage() {
     timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
   }), []);
 
+  const openEditor = (event?: Event) => {
+    setEditing({ event });
+    setEditorOpen(true);
+  };
+
   const handleSaved = (saved: Event, created: boolean) => {
-    setEditing(null);
+    setEditorOpen(false);
     toast.success(created ? t('admin/EventsAdminPage.Created') : t('admin/EventsAdminPage.Saved'));
     // 先按服务端返回的内容更新列表，再重新拉取以得到后端的排序。
     void mutate((current) => [saved, ...(current ?? []).filter((event) => event.id !== saved.id)], { revalidate: true });
   };
 
-  const handleDelete = async (event: Event) => {
-    if (!window.confirm(t('admin/EventsAdminPage.ConfirmDelete', { title: event.title }))) return;
-    setDeletingId(event.id);
+  const askDelete = (event: Event) => {
+    setDeleteTarget(event);
+    setConfirmingDelete(true);
+  };
+
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+    const { id } = deleteTarget;
+    setDeleting(true);
     try {
-      await apiRequest(endpoints.event.item(event.id), { method: 'DELETE' });
+      await apiRequest(endpoints.event.item(id), { method: 'DELETE' });
       toast.success(t('admin/EventsAdminPage.Deleted'));
-      void mutate((current) => (current ?? []).filter((item) => item.id !== event.id), { revalidate: true });
+      setConfirmingDelete(false);
+      void mutate((current) => (current ?? []).filter((item) => item.id !== id), { revalidate: true });
     } catch (e) {
+      // 失败时留着确认框，方便直接重试
       toast.error(t('admin/EventsAdminPage.DeleteFailed', { message: e instanceof Error ? e.message : String(e) }));
     } finally {
-      setDeletingId(null);
+      setDeleting(false);
     }
   };
 
@@ -120,7 +138,7 @@ export default function EventsAdminPage() {
             <input type="search" value={keyword} onChange={(e) => setKeyword(e.target.value)}
               placeholder={t('admin/EventsAdminPage.Search')} aria-label={t('admin/EventsAdminPage.Search')}
               className="flex-1 bg-white/5 px-3 py-1.5 border border-white/15 focus:border-white/40 rounded-lg outline-none min-w-48 text-[#e5e5e5] text-sm" />
-            <button type="button" onClick={() => setEditing({})}
+            <button type="button" onClick={() => openEditor()}
               className="bg-[#3b82f6] hover:bg-[#2563eb] px-4 py-1.5 border-none rounded-lg font-medium text-white text-sm cursor-pointer">
               {t('admin/EventsAdminPage.Create')}
             </button>
@@ -158,9 +176,9 @@ export default function EventsAdminPage() {
                     </div>
                     <div className="flex gap-2 shrink-0">
                       <a className={smallButtonClass} href={href} target="_blank" rel="noreferrer">{t('admin/EventsAdminPage.View')}</a>
-                      <button type="button" className={smallButtonClass} onClick={() => setEditing({ event })}>{t('admin/EventsAdminPage.Edit')}</button>
-                      <button type="button" disabled={deletingId === event.id} onClick={() => void handleDelete(event)}
-                        className={`${smallButtonClass} hover:bg-[rgba(239,68,68,0.2)] hover:text-[#fca5a5] disabled:opacity-60`}>
+                      <button type="button" className={smallButtonClass} onClick={() => openEditor(event)}>{t('admin/EventsAdminPage.Edit')}</button>
+                      <button type="button" onClick={() => askDelete(event)}
+                        className={`${smallButtonClass} hover:bg-[rgba(239,68,68,0.2)] hover:text-[#fca5a5]`}>
                         {t('admin/EventsAdminPage.Delete')}
                       </button>
                     </div>
@@ -172,8 +190,19 @@ export default function EventsAdminPage() {
         </section>
       )}
       {editing && (
-        <EventEditorModal event={editing.event} existingIds={existingIds} onClose={() => setEditing(null)} onSaved={handleSaved} />
+        <EventEditorModal open={editorOpen} event={editing.event} existingIds={existingIds}
+          onClose={() => setEditorOpen(false)} onExited={() => setEditing(null)} onSaved={handleSaved} />
       )}
+      <ConfirmDialog
+        open={confirmingDelete}
+        danger
+        busy={deleting}
+        title={t('admin/EventsAdminPage.DeleteTitle')}
+        message={t('admin/EventsAdminPage.ConfirmDelete', { title: deleteTarget?.title ?? '' })}
+        confirmLabel={t('admin/EventsAdminPage.Delete')}
+        onConfirm={() => void handleDelete()}
+        onCancel={() => setConfirmingDelete(false)}
+      />
     </PageLayout>
   );
 }

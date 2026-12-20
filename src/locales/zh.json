@@ -11,6 +11,7 @@
     "Created": "已创建活动",
     "Delete": "删除",
     "DeleteFailed": "删除失败：{{message}}",
+    "DeleteTitle": "删除活动",
     "Deleted": "已删除活动",
     "Edit": "编辑",
     "EditTitle": "编辑活动",

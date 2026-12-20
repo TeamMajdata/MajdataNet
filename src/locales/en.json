@@ -11,6 +11,7 @@
     "Created": "Event created",
     "Delete": "Delete",
     "DeleteFailed": "Delete failed: {{message}}",
+    "DeleteTitle": "Delete event",
     "Deleted": "Event deleted",
     "Edit": "Edit",
     "EditTitle": "Edit Event",

@@ -11,6 +11,7 @@
     "Created": "이벤트를 만들었습니다",
     "Delete": "삭제",
     "DeleteFailed": "삭제 실패: {{message}}",
+    "DeleteTitle": "이벤트 삭제",
     "Deleted": "이벤트를 삭제했습니다",
     "Edit": "편집",
     "EditTitle": "이벤트 편집",
