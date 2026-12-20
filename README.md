@@ -220,15 +220,9 @@ gitattributes file is from [gitattributes/gitattributes](https://github.com/gita
 
 ## 活动配置
 
-活动数据来自后端的 `api/event`，由 `eventManager` 或 `administrator` 组的账号在「活动管理」页面（`/admin/events`，用户菜单里只对这两个组显示）新建、编辑和删除，时间按北京时间填写。横幅图片暂时仍放在 `public/events/` 随网站发布，`src` 填 `/events/<文件名>`，所以新活动的图片要先合并部署，再在页面上创建活动。`public/events.json` 只在 `api/event` 不可用时作为回退，不再需要修改。
+活动数据来自后端的 `api/event`，由 `administrator` 组的账号在「活动管理」页面（`/admin/events`，用户菜单里只对管理员显示）新建、编辑和删除，时间按北京时间填写。横幅图片在编辑弹窗里直接上传（PNG、JPEG、WebP、GIF 或 BMP，不超过 10 MB），后端转成 WebP 存到对象存储，活动只保存图片的 key（`imageKey`），页面通过 `api/eventimage/<imageKey>` 读取，不需要再把图片提交到仓库。
 
-把 `events.json` 一次性导入后端（纯日期按北京时间补全为当天 00:00:00 至 23:59:59.999；已存在的活动跳过，加 `--replace` 覆盖）：
-
-```bash
-MAJDATA_PASSWORD=<密码> node scripts/import-events.mjs --api https://majdata.net/api3/api --username <用户名>
-```
-
-`--dry-run` 只打印转换后的请求体。本地联调时 `--api` 用 `http://127.0.0.1:34613/api`。
+`public/events.json` 和 `public/events/` 不再被网站读取，只作为旧数据的迁移来源：后端仓库的 `scripts/MigrateLegacyData.cs` 用 `--events-dir <本仓库的 public 目录>` 一次把其中的活动导入数据库、把图片上传到对象存储（见后端 `docs/level-hash.md`）。线上迁移完成后可以删除，只需保留原创曲页（`/eventTag?id=Original`）用的 `public/events/thumb/original.webp`。
 
 活动用 `type` 和 `asset` 定义跳转目标，不再填写 `href`：
 

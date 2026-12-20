@@ -5,7 +5,8 @@ export interface EventFormValues {
   id: string;
   type: EventType;
   asset: string;
-  src: string;
+  /** 已上传横幅的 key；空字符串表示还没有上传。 */
+  imageKey: string;
   alt: string;
   title: string;
   category: EventCategory;
@@ -18,7 +19,7 @@ export type EventFormField = keyof EventFormValues;
 
 export const EVENT_TYPES: readonly EventType[] = ['outerLink', 'eventTag', 'space', 'season'];
 
-// 活动时间统一按北京时间编辑，和 events.json 导入脚本一致，不随浏览器时区变化。
+// 活动时间统一按北京时间编辑，不随浏览器时区变化。
 const beijingOffsetMs = 8 * 60 * 60 * 1000;
 const beijingOffset = '+08:00';
 
@@ -35,7 +36,7 @@ export function fromBeijingInput(value: string): string {
 
 export function emptyEventForm(): EventFormValues {
   return {
-    id: '', type: 'outerLink', asset: '', src: '/events/', alt: '', title: '',
+    id: '', type: 'outerLink', asset: '', imageKey: '', alt: '', title: '',
     category: 2, start: '', end: '', description: '',
   };
 }
@@ -45,7 +46,7 @@ export function toEventForm(event: Event): EventFormValues {
     id: event.id,
     type: event.type,
     asset: event.asset,
-    src: event.src,
+    imageKey: event.imageKey,
     alt: event.alt,
     title: event.title,
     category: event.category,
@@ -61,7 +62,7 @@ export function toEventRequest(values: EventFormValues): Event {
     id: values.id.trim(),
     type: values.type,
     asset: values.asset.trim(),
-    src: values.src.trim(),
+    imageKey: values.imageKey,
     alt: values.alt.trim(),
     title: values.title.trim(),
     category: values.category,
@@ -78,6 +79,10 @@ export const EVENT_FORM_ERRORS = {
   collection: 'admin/EventsAdminPage.ErrorCollection',
   date: 'admin/EventsAdminPage.ErrorDate',
   endBeforeStart: 'admin/EventsAdminPage.ErrorEndBeforeStart',
+  imageRequired: 'admin/EventsAdminPage.ErrorImageRequired',
+  // 上传时才知道，validateEventForm 不产生它们。
+  imageTooLarge: 'admin/EventsAdminPage.ErrorImageTooLarge',
+  imageFormat: 'admin/EventsAdminPage.ErrorImageFormat',
   // 只有和已有活动比较时才知道，validateEventForm 不产生它。
   idTaken: 'admin/EventsAdminPage.ErrorIdTaken',
 } as const;
@@ -104,9 +109,10 @@ export function validateEventForm(values: EventFormValues): EventFormErrors {
   if (!id) errors.id = EVENT_FORM_ERRORS.required;
   else if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(id)) errors.id = EVENT_FORM_ERRORS.id;
 
-  for (const field of ['asset', 'src', 'alt', 'title'] as const) {
+  for (const field of ['asset', 'alt', 'title'] as const) {
     if (!values[field].trim()) errors[field] = EVENT_FORM_ERRORS.required;
   }
+  if (!values.imageKey) errors.imageKey = EVENT_FORM_ERRORS.imageRequired;
   const asset = values.asset.trim();
   if (asset && values.type === 'outerLink' && !isHttpUrl(asset)) errors.asset = EVENT_FORM_ERRORS.url;
   if (asset && values.type === 'season' && !/^[\da-f]{24}$/i.test(asset)) errors.asset = EVENT_FORM_ERRORS.collection;

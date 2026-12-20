@@ -19,17 +19,24 @@ vi.mock('@/components', () => ({
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const mmfc15: Event = {
-  id: 'mmfc15', type: 'space', asset: 'MMFC15', src: '/events/mmfc15.jpg', alt: 'MMFC 15', title: 'MMFC 15',
+  id: 'mmfc15', type: 'space', asset: 'MMFC15', imageKey: 'EventImages/0123456789abcdef0123456789abcdef.webp', alt: 'MMFC 15', title: 'MMFC 15',
   category: 2, createDate: '2026-10-31T16:00:00Z', endDate: '2099-12-01T15:59:59.999Z', description: '',
 };
 
-/** 内存里的 api/event 和 account/session，按请求修改活动列表。 */
+const uploadedKey = 'EventImages/fedcba9876543210fedcba9876543210.webp';
+
+/** 内存里的 api/event、api/eventimage 和 account/session，按请求修改活动列表。 */
 function fakeBackend(groups: string[], events: Event[]) {
   return vi.fn<typeof fetch>(async (input, init) => {
     const url = String(input);
     const method = init?.method ?? 'GET';
     if (url === '/api3/api/account/session') return Response.json({ id: 's1', permissions: 131071, groups });
     if (url === '/api3/api/event' && method === 'GET') return Response.json(events);
+    if (url === '/api3/api/eventimage' && method === 'POST') {
+      const image = (init?.body as FormData).get('image') as File;
+      if (image.name.endsWith('.txt')) return Response.json({ code: 41500, message: 'not a picture' }, { status: 415 });
+      return Response.json({ imageKey: uploadedKey });
+    }
     if (url === '/api3/api/event' && method === 'POST') {
       const body = JSON.parse(String(init?.body)) as Event;
       if (events.some((event) => event.id === body.id)) return Response.json({ code: 40900, message: 'exists' }, { status: 409 });
@@ -92,15 +99,25 @@ function fill(name: string, value: string) {
     element.dispatchEvent(new Event(element instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true }));
   });
 }
+/** 在编辑弹窗里选中一个文件，等上传结束。 */
+async function chooseImage(file: File) {
+  const input = editor()!.querySelector<HTMLInputElement>('[name="image"]')!;
+  Object.defineProperty(input, 'files', { configurable: true, value: [file] });
+  await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); });
+  await settle();
+}
+const banner = (name = 'banner.png', size = 4) => new File([new Uint8Array(size)], name);
+const uploads = () => fetchMock.mock.calls.filter(([url]) => url === '/api3/api/eventimage');
 function requests(method: string) {
   return fetchMock.mock.calls.filter(([, init]) => (init?.method ?? 'GET') === method);
 }
 
 describe('EventsAdminPage', () => {
-  it('turns away a session outside the event manager group without loading events', async () => {
-    await render([], [mmfc15]);
+  it('turns away a session outside the administrator group without loading events', async () => {
+    // 活动主办方只能通过活动申请提出修改，不能直接管理活动。
+    await render(['eventOrganizer'], [mmfc15]);
 
-    expect(container.textContent).toContain('只有活动管理员或管理员可以管理活动。');
+    expect(container.textContent).toContain('只有管理员可以管理活动。');
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(['/api3/api/account/session']);
   });
 
@@ -110,30 +127,36 @@ describe('EventsAdminPage', () => {
     expect(container.textContent).toContain('MMFC 15');
     expect(container.textContent).toContain('进行中 1');
     expect(container.querySelector('a[href="/space?id=MMFC15"]')).not.toBeNull();
+    // 横幅按 key 从 api/eventimage 读取，由后端重定向到对象存储。
+    expect(container.querySelector('li img')!.getAttribute('src')).toBe(`/api3/api/eventimage/${mmfc15.imageKey}`);
   });
 
   it('creates an event from the form with times in Beijing time', async () => {
-    await render(['eventManager'], [mmfc15]);
+    await render(['administrator'], [mmfc15]);
     await act(async () => button('新建活动').click());
     expect(editor()!.getAttribute('aria-modal')).toBe('true');
 
     await act(async () => button('保存').click());
     expect(editor()!.textContent).toContain('必填');
+    expect(editor()!.textContent).toContain('请上传横幅图片');
     expect(requests('POST')).toHaveLength(0);
 
     fill('id', 'mmfc16');
     fill('title', 'MMFC 16');
     fill('type', 'eventTag');
     fill('asset', 'MMFC16');
-    fill('src', '/events/mmfc16.jpg');
+    await chooseImage(banner());
+    expect((uploads()[0][1]!.body as FormData).get('image')).toBeInstanceOf(File);
+    expect(editor()!.textContent).not.toContain('请上传横幅图片');
+    expect(editor()!.querySelector('img')!.getAttribute('src')).toBe(`/api3/api/eventimage/${uploadedKey}`);
     fill('alt', 'MMFC 16');
     fill('start', '2026-12-01T00:00');
     fill('end', '2026-12-31T23:59:59');
     await act(async () => button('保存').click());
     await settle();
 
-    expect(JSON.parse(String(requests('POST')[0][1]!.body))).toEqual({
-      id: 'mmfc16', type: 'eventTag', asset: 'MMFC16', src: '/events/mmfc16.jpg', alt: 'MMFC 16', title: 'MMFC 16',
+    expect(JSON.parse(String(requests('POST').at(-1)![1]!.body))).toEqual({
+      id: 'mmfc16', type: 'eventTag', asset: 'MMFC16', imageKey: uploadedKey, alt: 'MMFC 16', title: 'MMFC 16',
       category: 2, createDate: '2026-12-01T00:00:00+08:00', endDate: expect.stringMatching(/^2026-12-31T23:59:59(\.000)?\+08:00$/), description: '',
     });
     expect(toast.success).toHaveBeenCalledWith('已创建活动');
@@ -141,8 +164,42 @@ describe('EventsAdminPage', () => {
     expect(container.textContent).toContain('MMFC 16');
   });
 
+  it('keeps the stored banner of an edited event until another one is uploaded', async () => {
+    await render(['administrator'], [mmfc15]);
+    await act(async () => button('编辑').click());
+    expect(editor()!.querySelector('img')!.getAttribute('src')).toBe(`/api3/api/eventimage/${mmfc15.imageKey}`);
+
+    await chooseImage(banner());
+
+    expect(editor()!.querySelector('img')!.getAttribute('src')).toBe(`/api3/api/eventimage/${uploadedKey}`);
+  });
+
+  it('refuses a banner over 10 MB without uploading it', async () => {
+    await render(['administrator'], [mmfc15]);
+    await act(async () => button('新建活动').click());
+
+    await chooseImage(banner('huge.png', 10 * 1024 * 1024 + 1));
+
+    expect(editor()!.textContent).toContain('图片不能超过 10 MB');
+    expect(uploads()).toHaveLength(0);
+  });
+
+  it('reports a file the backend cannot read as a picture', async () => {
+    await render(['administrator'], [mmfc15]);
+    await act(async () => button('新建活动').click());
+
+    await chooseImage(banner('notes.txt'));
+
+    expect(editor()!.textContent).toContain('只支持 PNG、JPEG、WebP、GIF 和 BMP 图片');
+    expect(editor()!.querySelector('img')!.hasAttribute('src')).toBe(false);
+
+    // 换一张能读的图片后提示消失。
+    await chooseImage(banner());
+    expect(editor()!.textContent).not.toContain('只支持 PNG、JPEG、WebP、GIF 和 BMP 图片');
+  });
+
   it('refuses an ID that is already taken before sending', async () => {
-    await render(['eventManager'], [mmfc15]);
+    await render(['administrator'], [mmfc15]);
     await act(async () => button('新建活动').click());
     fill('id', 'mmfc15');
     await act(async () => button('保存').click());
@@ -152,7 +209,7 @@ describe('EventsAdminPage', () => {
   });
 
   it('closes the editor without saving when cancelled', async () => {
-    await render(['eventManager'], [mmfc15]);
+    await render(['administrator'], [mmfc15]);
     await act(async () => button('编辑').click());
     expect(editor()!.querySelector<HTMLInputElement>('[name="title"]')!.value).toBe('MMFC 15');
 
@@ -164,7 +221,7 @@ describe('EventsAdminPage', () => {
   });
 
   it('deletes an event after confirmation', async () => {
-    await render(['eventManager'], [mmfc15]);
+    await render(['administrator'], [mmfc15]);
 
     await act(async () => button('删除', container).click());
     expect(confirmation()!.textContent).toContain('确定删除活动「MMFC 15」吗？此操作不能撤销。');
@@ -180,7 +237,7 @@ describe('EventsAdminPage', () => {
   });
 
   it('keeps the event when the confirmation is cancelled', async () => {
-    await render(['eventManager'], [mmfc15]);
+    await render(['administrator'], [mmfc15]);
 
     await act(async () => button('删除', container).click());
     await act(async () => button('取消', confirmation()!).click());
@@ -192,7 +249,7 @@ describe('EventsAdminPage', () => {
   });
 
   it('keeps the confirmation open when deleting fails', async () => {
-    await render(['eventManager'], [{ ...mmfc15, id: 'locked' }]);
+    await render(['administrator'], [{ ...mmfc15, id: 'locked' }]);
 
     await act(async () => button('删除', container).click());
     await act(async () => button('删除', confirmation()!).click());

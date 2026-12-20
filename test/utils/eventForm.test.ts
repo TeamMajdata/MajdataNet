@@ -6,7 +6,7 @@ import {
 } from '@/utils/eventForm';
 
 const event: Event = {
-  id: 'mmfc15', type: 'space', asset: 'MMFC15', src: '/events/mmfc15.jpg', alt: 'MMFC 15', title: 'MMFC 15',
+  id: 'mmfc15', type: 'space', asset: 'MMFC15', imageKey: 'EventImages/0123456789abcdef0123456789abcdef.webp', alt: 'MMFC 15', title: 'MMFC 15',
   category: 2, createDate: '2026-10-31T16:00:00Z', endDate: '2026-12-01T15:59:59.999Z', description: '',
 };
 const valid: EventFormValues = toEventForm(event);
@@ -30,10 +30,10 @@ describe('event form', () => {
   });
 
   it('reports every missing required field of a new event', () => {
-    expect(validateEventForm({ ...emptyEventForm(), src: ' ' })).toEqual({
+    expect(validateEventForm(emptyEventForm())).toEqual({
       id: 'admin/EventsAdminPage.ErrorRequired',
       asset: 'admin/EventsAdminPage.ErrorRequired',
-      src: 'admin/EventsAdminPage.ErrorRequired',
+      imageKey: 'admin/EventsAdminPage.ErrorImageRequired',
       alt: 'admin/EventsAdminPage.ErrorRequired',
       title: 'admin/EventsAdminPage.ErrorRequired',
       start: 'admin/EventsAdminPage.ErrorRequired',

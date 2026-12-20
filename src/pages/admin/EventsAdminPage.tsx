@@ -11,7 +11,7 @@ import { hasUserGroup, useSessionGroups } from '@/hooks';
 import { getLocale } from '@/i18n';
 import type { Event } from '@/types/event';
 import { apiFetcher, apiRequest } from '@/utils/apiClient';
-import { eventThumbSrc, fallbackToOriginal } from '@/utils/eventImage';
+import { eventImageSrc } from '@/utils/eventImage';
 import { getEventHref } from '@/utils/eventLink';
 import { getCategoryTranslation } from '@/utils/eventsData';
 import { getSeasonStatus } from '@/utils/season';
@@ -35,11 +35,11 @@ const statusBadgeClasses = {
 const panelClass = 'bg-[rgba(255,255,255,0.05)] shadow-[0_8px_32px_rgba(0,0,0,0.2)] backdrop-blur-md p-4 sm:p-6 border border-white/10 rounded-2xl';
 const smallButtonClass = 'bg-white/5 hover:bg-white/10 px-3 py-1.5 border border-white/15 rounded-lg text-[#e5e5e5] text-sm no-underline cursor-pointer whitespace-nowrap';
 
-/** 活动管理：eventManager 组（或管理员）列出、新建、编辑、删除 api/event 中的活动。 */
+/** 活动管理：管理员列出、新建、编辑、删除 api/event 中的活动；后端只允许 administrator 组直接修改活动。 */
 export default function EventsAdminPage() {
   const { t } = useTranslation();
   const { groups, isLoading: isGroupsLoading } = useSessionGroups();
-  const canManage = hasUserGroup(groups, 'eventManager');
+  const canManage = hasUserGroup(groups, 'administrator');
   // 与 useEvents 共用缓存键，保存后首页和活动页也会拿到新数据。
   const { data: events, error, mutate } = useSWR<Event[]>(canManage ? endpoints.event.list : null, apiFetcher, {
     revalidateOnFocus: false,
@@ -160,7 +160,7 @@ export default function EventsAdminPage() {
                 const href = getEventHref(event);
                 return (
                   <li key={event.id} className="flex sm:flex-row flex-col sm:items-center gap-4 bg-white/3 p-3 border border-white/10 rounded-xl">
-                    <img src={eventThumbSrc(event.src)} onError={fallbackToOriginal(event.src)} alt={event.alt} loading="lazy"
+                    <img src={eventImageSrc(event.imageKey)} alt={event.alt} loading="lazy"
                       className="bg-black/30 rounded-lg w-full sm:w-48 object-cover shrink-0" style={{ aspectRatio: '1279 / 372' }} />
                     <div className="flex-1 min-w-0">
                       <div className="flex flex-wrap items-center gap-2 mb-1">

@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { getLocale, useLanguage } from '@/i18n';
 import { getEventHref } from '@/utils/eventLink';
-import { eventThumbSrc, fallbackToOriginal } from '@/utils/eventImage';
+import { eventImageSrc } from '@/utils/eventImage';
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 
@@ -136,8 +136,7 @@ function DesktopEventsSwiper() {
                     <div className="relative w-full h-full overflow-hidden">
                       <img
                         className="block w-full h-full object-cover"
-                        src={eventThumbSrc(event.src)}
-                        onError={fallbackToOriginal(event.src)}
+                        src={eventImageSrc(event.imageKey)}
                         alt={event.alt}
                         loading="lazy"
                       />
@@ -252,8 +251,7 @@ function MobileEventsSwiper() {
                     <div className="relative w-full h-full overflow-hidden">
                       <img
                         className="w-full h-full object-cover"
-                        src={eventThumbSrc(event.src)}
-                        onError={fallbackToOriginal(event.src)}
+                        src={eventImageSrc(event.imageKey)}
                         alt={event.alt}
                         loading="lazy"
                       />

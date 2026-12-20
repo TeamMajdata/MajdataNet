@@ -3,7 +3,6 @@ import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SWRConfig } from 'swr';
 import { useEvents, type EventsState } from '@/hooks/useEvents';
-import bundledEvents from '../../public/events.json';
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const container = document.createElement('div');
@@ -31,7 +30,7 @@ async function renderEvents(): Promise<EventsState> {
 }
 
 const apiEvent = {
-  id: 'mmfc15', type: 'space', asset: 'MMFC15', src: '/events/mmfc15.jpg', alt: 'MMFC 15', title: 'MMFC 15',
+  id: 'mmfc15', type: 'space', asset: 'MMFC15', imageKey: 'EventImages/0123456789abcdef0123456789abcdef.webp', alt: 'MMFC 15', title: 'MMFC 15',
   category: 2, createDate: '2026-10-31T16:00:00Z', endDate: '2026-12-01T15:59:59.999Z', description: '',
 };
 
@@ -47,11 +46,11 @@ describe('useEvents', () => {
     expect(fetcher).toHaveBeenCalledWith('/api3/api/event', expect.objectContaining({ credentials: 'include' }));
   });
 
-  it('falls back to the bundled events.json when api/event is unavailable', async () => {
+  it('has no events when api/event is unavailable', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 404 })));
 
     const state = await renderEvents();
 
-    expect(state).toEqual({ events: bundledEvents, isLoading: false });
+    expect(state).toEqual({ events: [], isLoading: false });
   });
 });

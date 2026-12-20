@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { getEventHref } from '@/utils/eventLink';
-import { eventThumbSrc, fallbackToOriginal } from '@/utils/eventImage';
+import { eventImageSrc } from '@/utils/eventImage';
 /**
  * 活动页面
  * 使用 TailwindCSS 重现原样式
@@ -111,8 +111,7 @@ export default function EventsPage() {
               <div className="relative w-full h-full overflow-hidden">
                 <img
                   className="block w-full h-full object-cover"
-                  src={eventThumbSrc(event.src)}
-                  onError={fallbackToOriginal(event.src)}
+                  src={eventImageSrc(event.imageKey)}
                   alt={event.alt}
                   loading="lazy"
                   decoding="async"

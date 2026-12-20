@@ -21,7 +21,7 @@ export interface UserBrief {
 }
 
 /** 用户组；administrator 通过所有用户组的检查。 */
-export type UserGroup = 'administrator' | 'eventManager';
+export type UserGroup = 'administrator' | 'eventOrganizer';
 
 /** GET account/session 的响应，只列出网页用到的字段。 */
 export interface SessionInfo {

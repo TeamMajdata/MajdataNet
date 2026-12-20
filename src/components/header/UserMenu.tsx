@@ -43,8 +43,8 @@ export default function UserMenu({ username }: UserMenuProps) {
     { to: '/user/scores', label: t("shared/UserMenu.PersonalScores"), Icon: LuTrophy },
     { to: '/user/charts', label: t("shared/UserMenu.ChartsManagement"), Icon: LuFileMusic },
     { to: '/user/collections', label: t("shared/UserMenu.MyCollections"), Icon: LuListMusic },
-    // 活动管理只对 eventManager 组（及管理员）显示
-    ...(hasUserGroup(groups, 'eventManager')
+    // 活动管理只对管理员显示：后端只允许 administrator 组直接修改活动
+    ...(hasUserGroup(groups, 'administrator')
       ? [{ to: '/admin/events', label: t("shared/UserMenu.EventsManagement"), Icon: LuCalendarCog }]
       : []),
   ];

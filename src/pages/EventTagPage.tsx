@@ -14,6 +14,9 @@ import { useEvents } from '@/hooks/useEvents';
 import { type Event } from '@/types';
 import { EventCategory } from '@/types/event';
 
+/** 原创曲页的横幅：网站自带的静态图片，不经过 api/eventimage。 */
+const originalBannerSrc = '/events/thumb/original.webp';
+
 export default function EventTagPage() {
   const { t } = useTranslation();
   const [searchParams] = useSearchParams();
@@ -25,14 +28,15 @@ export default function EventTagPage() {
   // 构造搜索关键词，格式为 tag:eventId（这是传给后端API的参数）
   const searchKeyword = eventId ? `tag:${eventId}` : '';
 
-  // 特殊处理：Original 原创曲
+  // 特殊处理：Original 原创曲。它不是后端里的活动，横幅是网站自带的静态图片。
+  const isOriginal = eventId === 'Original';
   const currentEvent: Event | null = eventId
-    ? eventId === 'Original'
+    ? isOriginal
       ? {
         id: 'original',
         type: 'eventTag',
         asset: 'Original',
-        src: '/events/original.png',
+        imageKey: '',
         alt: 'Original Songs',
         title: t("eventTag/EventTagPage.OriginalSongs"),
         category: EventCategory.PrivateProject,
@@ -47,7 +51,9 @@ export default function EventTagPage() {
     <PageLayout>
       <div className="mx-auto py-5 sm:py-8 w-full max-w-320 min-w-0">
         {/* 活动横幅：和页面同宽 */}
-        {currentEvent && <EventBanner event={currentEvent} containerClassName="mb-8 sm:mb-10" />}
+        {currentEvent && (
+          <EventBanner event={currentEvent} imageSrc={isOriginal ? originalBannerSrc : undefined} containerClassName="mb-8 sm:mb-10" />
+        )}
 
         {/* 活动相关谱面：横幅下面直接接谱面列表 */}
         {searchKeyword && (

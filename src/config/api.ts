@@ -28,6 +28,10 @@ export const endpoints = {
   event: {
     list: `${apiroot3}/event`,
     item: (id: string) => `${apiroot3}/event/${encodeURIComponent(id)}`,
+    // POST multipart，字段 image；响应 { imageKey }，保存到活动的 imageKey
+    imageUpload: `${apiroot3}/eventimage`,
+    // 匿名，重定向到对象存储中的图片；imageKey 形如 EventImages/<32 位字母数字>.webp，斜杠保留为路径分隔
+    image: (imageKey: string) => `${apiroot3}/eventimage/${imageKey.split('/').map(encodeURIComponent).join('/')}`,
   },
   recommend: {
     feed: (page: number, pageSize: number) => `${apiroot3}/recommend/feed?page=${page}&pageSize=${pageSize}`,

@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ChangeEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'react-toastify';
 import Modal from '@/components/ui/Modal';
@@ -7,8 +7,9 @@ import { EVENT_CATEGORY_I18N_KEYS, type Event, type EventCategory, type EventTyp
 import { ApiError, apiRequest } from '@/utils/apiClient';
 import {
   EVENT_FORM_ERRORS, EVENT_TYPES, emptyEventForm, toEventForm, toEventRequest, validateEventForm,
-  type EventFormErrors, type EventFormField, type EventFormValues,
+  type EventFormErrorKey, type EventFormErrors, type EventFormField, type EventFormValues,
 } from '@/utils/eventForm';
+import { EVENT_IMAGE_ACCEPT, EVENT_IMAGE_MAX_BYTES, uploadEventImage } from '@/utils/eventImage';
 import EventBanner from './EventBanner';
 
 interface EventEditorModalProps {
@@ -38,6 +39,7 @@ const assetHintKeys = {
   season: 'admin/EventsAdminPage.AssetHintSeason',
 } as const satisfies Record<EventType, string>;
 
+const fileInputClass = 'w-full rounded-lg bg-white/5 border border-white/15 px-2 py-1.5 text-[#a0a0a0] text-sm outline-none focus:border-white/40 disabled:opacity-60 cursor-pointer file:mr-3 file:px-3 file:py-1 file:border-0 file:rounded-md file:bg-white/10 file:text-[#e5e5e5] file:text-sm file:cursor-pointer';
 const inputClass = 'w-full rounded-lg bg-white/5 border border-white/15 px-3 py-2 text-[#e5e5e5] text-sm outline-none focus:border-white/40 disabled:opacity-60';
 
 function Field({ label, hint, error, children }: { label: string; hint?: string; error?: string; children: ReactNode }) {
@@ -53,7 +55,7 @@ function Field({ label, hint, error, children }: { label: string; hint?: string;
 }
 
 /**
- * 新建或编辑一个活动，左侧表单、右侧横幅预览；保存时直接调用 api/event。
+ * 新建或编辑一个活动，左侧表单、右侧横幅预览；横幅选中后立刻上传到 api/eventimage，保存时直接调用 api/event。
  * 表单内容在挂载时由 event 初始化，所以每次打开都要重新挂载（由 onExited 通知父组件卸载）。
  */
 export default function EventEditorModal({ open, event, existingIds, onClose, onExited, onSaved }: EventEditorModalProps) {
@@ -63,6 +65,9 @@ export default function EventEditorModal({ open, event, existingIds, onClose, on
   const [submitted, setSubmitted] = useState(false);
   const [serverErrors, setServerErrors] = useState<EventFormErrors>({});
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  // 上传被拒的原因：选完文件就显示，不用等点保存。
+  const [imageError, setImageError] = useState<EventFormErrorKey>();
 
   const errors = useMemo<EventFormErrors>(() => {
     const result = validateEventForm(values);
@@ -93,9 +98,35 @@ export default function EventEditorModal({ open, event, existingIds, onClose, on
     }
   };
 
+  const uploadImage = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > EVENT_IMAGE_MAX_BYTES) {
+      setImageError(EVENT_FORM_ERRORS.imageTooLarge);
+      return;
+    }
+    setImageError(undefined);
+    setUploading(true);
+    try {
+      update('imageKey', await uploadEventImage(file));
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 413) {
+        setImageError(EVENT_FORM_ERRORS.imageTooLarge);
+      } else if (error instanceof ApiError && error.status === 415) {
+        setImageError(EVENT_FORM_ERRORS.imageFormat);
+      } else if (error instanceof ApiError && error.status === 403) {
+        toast.error(t('admin/EventsAdminPage.NoPermissionToSave'));
+      } else {
+        toast.error(t('admin/EventsAdminPage.UploadFailed', { message: error instanceof Error ? error.message : String(error) }));
+      }
+    } finally {
+      setUploading(false);
+    }
+  };
+
   const save = async () => {
     setSubmitted(true);
-    if (Object.keys(errors).length > 0 || saving) return;
+    if (Object.keys(errors).length > 0 || saving || uploading) return;
     setSaving(true);
     const body = toEventRequest(values);
     try {
@@ -167,9 +198,13 @@ export default function EventEditorModal({ open, event, existingIds, onClose, on
             <input name="asset" className={inputClass} value={values.asset} autoComplete="off"
               onChange={(e) => update('asset', e.target.value)} />
           </Field>
-          <Field label={t('admin/EventsAdminPage.FieldSrc')} hint={t('admin/EventsAdminPage.FieldSrcHint')} error={shownError('src')}>
-            <input name="src" className={inputClass} value={values.src} autoComplete="off"
-              onChange={(e) => update('src', e.target.value)} />
+          <Field
+            label={t('admin/EventsAdminPage.FieldImage')}
+            hint={uploading ? t('admin/EventsAdminPage.Uploading') : t('admin/EventsAdminPage.FieldImageHint')}
+            error={imageError ? t(imageError) : shownError('imageKey')}
+          >
+            <input name="image" type="file" accept={EVENT_IMAGE_ACCEPT} className={fileInputClass} disabled={uploading || saving}
+              onChange={(e) => void uploadImage(e)} />
           </Field>
           <Field label={t('admin/EventsAdminPage.FieldAlt')} error={shownError('alt')}>
             <input name="alt" className={inputClass} value={values.alt} onChange={(e) => update('alt', e.target.value)} />
@@ -198,7 +233,7 @@ export default function EventEditorModal({ open, event, existingIds, onClose, on
               className="bg-white/5 hover:bg-white/10 disabled:opacity-60 px-5 py-2 border border-white/15 rounded-lg text-[#e5e5e5] text-sm cursor-pointer">
               {t('admin/EventsAdminPage.Cancel')}
             </button>
-            <button type="submit" disabled={saving}
+            <button type="submit" disabled={saving || uploading}
               className="bg-[#3b82f6] hover:bg-[#2563eb] disabled:opacity-60 px-5 py-2 border-none rounded-lg font-medium text-white text-sm cursor-pointer">
               {saving ? t('admin/EventsAdminPage.Saving') : t('admin/EventsAdminPage.Save')}
             </button>

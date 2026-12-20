@@ -24,6 +24,8 @@ export interface EnhancedDescriptionProps {
 // ======================== 活动组件 ========================
 export interface EventBannerProps {
   event: Event | null;
+  /** 不在后端的内置横幅（原创曲页）直接给出网站上的静态图片地址，优先于 event.imageKey。 */
+  imageSrc?: string;
   containerClassName?: string;
 }
 
