@@ -54,15 +54,10 @@ describe('UserMenu', () => {
   });
 
   it('leads an administrator to the administration pages, who can edit events without applying', async () => {
-    await openMenu(['administrator']);
+    // 管理员属于所有组，后端把全部组名都列出来。
+    await openMenu(['eventOrganizer', 'administrator']);
 
     expect(links()).toMatchObject({ 管理后台: '/admin' });
     expect(Object.keys(links())).not.toContain('活动申请');
-  });
-
-  it('shows both entries to an administrator who is also an organizer', async () => {
-    await openMenu(['eventOrganizer', 'administrator']);
-
-    expect(links()).toMatchObject({ 活动申请: '/user/event-applications', 管理后台: '/admin' });
   });
 });

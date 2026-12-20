@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import UserAvatar from '@/components/user/UserAvatar';
 import type { UserGroup } from '@/types';
+import { displayedUserGroups } from '@/utils/userGroups';
 import UserGroupChip from './UserGroupChip';
 
 /** 管理后台里的一行账号：头像、用户名（链接到账号管理页）、所属用户组，右侧放操作按钮。 */
@@ -15,7 +16,7 @@ export default function AdminUserRow({ username, groups, children }: { username:
           @{username}
         </Link>
         <div className="flex flex-wrap gap-1.5 mt-1">
-          {groups.map((group) => <UserGroupChip key={group} group={group} />)}
+          {displayedUserGroups(groups).map((group) => <UserGroupChip key={group} group={group} />)}
         </div>
       </div>
       {children && <div className="flex gap-2 shrink-0">{children}</div>}

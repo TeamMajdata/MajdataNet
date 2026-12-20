@@ -43,8 +43,8 @@ export default function UserMenu({ username }: UserMenuProps) {
     { to: '/user/scores', label: t("shared/UserMenu.PersonalScores"), Icon: LuTrophy },
     { to: '/user/charts', label: t("shared/UserMenu.ChartsManagement"), Icon: LuFileMusic },
     { to: '/user/collections', label: t("shared/UserMenu.MyCollections"), Icon: LuListMusic },
-    // 活动申请只对主办方显示；管理员可以直接改活动，不用走申请，除非自己也在主办方组里
-    ...(groups.includes('eventOrganizer')
+    // 活动申请只对主办方显示；管理员属于所有组（groups 里也有 eventOrganizer），但可以直接改活动，不用走申请
+    ...(groups.includes('eventOrganizer') && !groups.includes('administrator')
       ? [{ to: '/user/event-applications', label: t("shared/UserMenu.EventApplications"), Icon: LuClipboardList }]
       : []),
     // 管理后台只对管理员显示：后端的 api/admin/* 和活动的直接修改都只允许 administrator 组

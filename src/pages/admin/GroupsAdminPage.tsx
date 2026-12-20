@@ -13,7 +13,7 @@ import { endpoints } from '@/config/api';
 import { useUserContext } from '@/hooks';
 import { USER_GROUPS, type UserGroup, type UserGroupsInfo } from '@/types';
 import { ApiError, apiFetcher, apiRequest } from '@/utils/apiClient';
-import { userGroupText } from '@/utils/userGroups';
+import { isAdministrator, userGroupText } from '@/utils/userGroups';
 
 const swrOptions = { revalidateOnFocus: false, shouldRetryOnError: false } as const;
 
@@ -108,9 +108,12 @@ function GroupPanel({ group }: { group: UserGroup }) {
           {members.map((member) => {
             // 后端不允许管理员把自己移出管理员组，免得最后一名管理员失去权限。
             const isSelf = group === 'administrator' && member.username === currentUsername;
+            // 管理员属于所有组，只能从管理员组移出。
+            const viaAdministrator = group !== 'administrator' && isAdministrator(member.groups);
             return (
               <AdminUserRow key={member.id} username={member.username} groups={member.groups}>
-                <button type="button" disabled={isSelf} title={isSelf ? t('admin/GroupsAdminPage.CannotRemoveSelf') : undefined}
+                <button type="button" disabled={isSelf || viaAdministrator}
+                  title={isSelf ? t('admin/GroupsAdminPage.CannotRemoveSelf') : viaAdministrator ? t('admin/GroupsAdminPage.AdministratorInEveryGroup') : undefined}
                   className={ADMIN_DANGER_SMALL_BUTTON_CLASS}
                   onClick={() => { setRemoveTarget(member); setConfirmingRemove(true); }}>
                   {t('admin/GroupsAdminPage.Remove')}
@@ -126,7 +129,9 @@ function GroupPanel({ group }: { group: UserGroup }) {
         danger
         busy={removing}
         title={t('admin/GroupsAdminPage.RemoveTitle')}
-        message={t('admin/GroupsAdminPage.ConfirmRemove', { username: removeTarget?.username ?? '', group: groupName })}
+        message={group === 'administrator'
+          ? t('admin/GroupsAdminPage.ConfirmRemoveAdministrator', { username: removeTarget?.username ?? '', group: groupName })
+          : t('admin/GroupsAdminPage.ConfirmRemove', { username: removeTarget?.username ?? '', group: groupName })}
         confirmLabel={t('admin/GroupsAdminPage.Remove')}
         onConfirm={() => void remove()}
         onCancel={() => setConfirmingRemove(false)}

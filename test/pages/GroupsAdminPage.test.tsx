@@ -16,8 +16,16 @@ vi.mock('@/components/user/UserAvatar', () => ({ default: (): ReactNode => null 
 
 type Accounts = Record<string, UserGroup[]>;
 
-/** 内存里的 api/admin/groups 和 api/admin/users/{username}/groups/{group}，按请求修改账号的组。 */
+const ALL_GROUPS: UserGroup[] = ['eventOrganizer', 'administrator'];
+
+/**
+ * 内存里的 api/admin/groups 和 api/admin/users/{username}/groups/{group}，按请求修改账号的组。
+ * 规则照后端：管理员属于所有组，移出管理员即移出所有组，管理员不能单独移出其他组（409）。
+ */
 function fakeBackend(accounts: Accounts) {
+  for (const name of Object.keys(accounts)) {
+    if (accounts[name].includes('administrator')) accounts[name] = [...ALL_GROUPS];
+  }
   const info = (username: string): UserGroupsInfo => ({ id: `id-${username}`, username, groups: accounts[username] });
   return vi.fn<typeof fetch>(async (input, init) => {
     const url = String(input);
@@ -31,8 +39,12 @@ function fakeBackend(accounts: Accounts) {
     if (membership) {
       const [, username, group] = membership as unknown as [string, string, UserGroup];
       if (!(username in accounts)) return apiError(404, 40400, 'No such user');
-      if (method === 'PUT' && !accounts[username].includes(group)) accounts[username].push(group);
-      if (method === 'DELETE') accounts[username] = accounts[username].filter((item) => item !== group);
+      const administrator = accounts[username].includes('administrator');
+      if (method === 'PUT' && group === 'administrator') accounts[username] = [...ALL_GROUPS];
+      else if (method === 'PUT' && !accounts[username].includes(group)) accounts[username].push(group);
+      if (method === 'DELETE' && group === 'administrator') accounts[username] = [];
+      else if (method === 'DELETE' && administrator) return apiError(409, 40000, 'Administrators belong to every group');
+      else if (method === 'DELETE') accounts[username] = accounts[username].filter((item) => item !== group);
       return Response.json(info(username));
     }
     throw new Error(`unexpected request ${method} ${url}`);
@@ -59,20 +71,40 @@ afterEach(() => {
 
 describe('GroupsAdminPage', () => {
   it('lists every group with its description and members, administrators first', async () => {
-    await render({ alice: ['administrator'], bob: ['eventOrganizer'], carol: ['eventOrganizer', 'administrator'], dave: [] });
+    await render({ alice: ['administrator'], bob: ['eventOrganizer'], carol: ['administrator'], dave: [] });
 
     expect([...container.querySelectorAll('h2')].map((heading) => heading.textContent)).toEqual(['管理员', '活动主办方']);
     expect(panel('administrator').textContent).toContain('管理所有账号和身份组');
     expect(panel('administrator').textContent).toContain('2 人');
-    expect([...panel('eventOrganizer').querySelectorAll('li a')].map((link) => link.textContent)).toEqual(['@bob', '@carol']);
-    // 成员链接到账号管理页，并带着其他组的标签。
+    // 管理员属于所有组，所以也列在主办方里。
+    expect([...panel('eventOrganizer').querySelectorAll('li a')].map((link) => link.textContent)).toEqual(['@alice', '@bob', '@carol']);
+    // 成员链接到账号管理页；管理员只带“管理员”标签，不把它自动拥有的组再列一遍。
     expect(panel('eventOrganizer').querySelector('a[href="/admin/users?username=carol"]')).not.toBeNull();
-    expect(panel('eventOrganizer').querySelectorAll('li')[1].textContent).toContain('管理员');
+    const [, bob, carol] = [...panel('eventOrganizer').querySelectorAll('li')];
+    expect(bob.textContent).toContain('活动主办方');
+    expect(carol.textContent).toContain('管理员');
+    expect(carol.textContent).not.toContain('活动主办方');
+  });
+
+  it('removes an administrator only from the administrators, which clears every group', async () => {
+    await render({ alice: ['administrator'], carol: ['administrator'] });
+
+    const inOrganizers = button('移出', [...panel('eventOrganizer').querySelectorAll('li')][1]);
+    expect(inOrganizers.disabled).toBe(true);
+    expect(inOrganizers.title).toBe('管理员属于所有身份组，请在管理员组里移出');
+
+    await click(button('移出', [...panel('administrator').querySelectorAll('li')][1]));
+    expect(confirmation()!.textContent).toContain('确定把 carol 移出管理员吗？这会同时把账号移出其他所有身份组。');
+    await click(button('移出', confirmation()!));
+
+    expect(writes(fetchMock)).toEqual([{ method: 'DELETE', url: '/api3/api/admin/users/carol/groups/administrator', body: undefined }]);
+    expect(panel('administrator').textContent).not.toContain('@carol');
+    expect(panel('eventOrganizer').textContent).not.toContain('@carol');
   });
 
   it('adds an account to a group by username', async () => {
     await render({ alice: ['administrator'], dave: [] });
-    expect(panel('eventOrganizer').textContent).toContain('这个组还没有成员');
+    expect(panel('eventOrganizer').textContent).not.toContain('@dave');
 
     fill(panel('eventOrganizer'), 'username', ' dave ');
     await submit(panel('eventOrganizer'));
@@ -97,8 +129,9 @@ describe('GroupsAdminPage', () => {
   it('removes a member after confirmation', async () => {
     await render({ alice: ['administrator'], bob: ['eventOrganizer'] });
 
-    await click(button('移出', panel('eventOrganizer')));
+    await click(button('移出', [...panel('eventOrganizer').querySelectorAll('li')][1]));
     expect(confirmation()!.textContent).toContain('确定把 bob 移出活动主办方吗？');
+    expect(confirmation()!.textContent).not.toContain('其他所有身份组');
     expect(writes(fetchMock)).toHaveLength(0);
     await click(button('移出', confirmation()!));
 
@@ -111,7 +144,7 @@ describe('GroupsAdminPage', () => {
   it('keeps the member when the confirmation is cancelled', async () => {
     await render({ alice: ['administrator'], bob: ['eventOrganizer'] });
 
-    await click(button('移出', panel('eventOrganizer')));
+    await click(button('移出', [...panel('eventOrganizer').querySelectorAll('li')][1]));
     await click(button('取消', confirmation()!));
 
     expect(writes(fetchMock)).toHaveLength(0);

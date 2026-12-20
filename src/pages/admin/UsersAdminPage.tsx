@@ -17,7 +17,7 @@ import { useUserContext } from '@/hooks';
 import { USER_GROUPS, type AdminUser, type AdminUserState, type UserGroup, type UserGroupsInfo } from '@/types';
 import { ApiError, apiFetcher, apiRequest } from '@/utils/apiClient';
 import { formatBeijingDateTime } from '@/utils/beijingTime';
-import { userGroupText } from '@/utils/userGroups';
+import { displayedUserGroups, isAdministrator, userGroupText } from '@/utils/userGroups';
 
 type ModalKind = 'create' | 'profile' | 'password' | 'ban';
 /** 需要先确认的操作：加入或移出管理员组、解除封禁。 */
@@ -70,7 +70,8 @@ function AdminUserPanel({ user, onChanged, onOpenModal }: {
       const groupName = userGroupText(t, group).label;
       toast.success(add ? t('admin/UsersAdminPage.GroupAdded', { group: groupName }) : t('admin/UsersAdminPage.GroupRemoved', { group: groupName }));
       onChanged({ ...user, groups: changed.groups });
-      void mutateCache(endpoints.admin.groupMembers(group));
+      // 管理员属于所有组：加入或移出管理员会改变每个组的成员列表。
+      for (const affected of group === 'administrator' ? USER_GROUPS : [group]) void mutateCache(endpoints.admin.groupMembers(affected));
       return true;
     } catch (e) {
       toast.error(t('admin/UsersAdminPage.RequestFailed', { message: e instanceof Error ? e.message : String(e) }));
@@ -126,7 +127,7 @@ function AdminUserPanel({ user, onChanged, onOpenModal }: {
             <span className={`px-2 py-0.5 border rounded-md text-xs ${stateBadgeClasses[user.state] ?? stateBadgeClasses.ok}`}>
               {stateLabelKeys[user.state] ? t(stateLabelKeys[user.state]) : user.state}
             </span>
-            {user.groups.map((group) => <UserGroupChip key={group} group={group} />)}
+            {displayedUserGroups(user.groups).map((group) => <UserGroupChip key={group} group={group} />)}
           </div>
           <p className="m-0 mt-1 text-[#a0a0a0] text-sm break-all">@{user.username}</p>
           <dl className="gap-x-4 gap-y-1 grid grid-cols-[auto_minmax(0,1fr)] m-0 mt-3 text-sm">
@@ -154,7 +155,10 @@ function AdminUserPanel({ user, onChanged, onOpenModal }: {
             const { label, description } = userGroupText(t, group);
             const checked = user.groups.includes(group);
             // 后端不允许管理员把自己移出管理员组。
-            const locked = isSelf && group === 'administrator' && checked;
+            const lockedSelf = isSelf && group === 'administrator' && checked;
+            // 管理员属于所有组，其他组不能单独移出，要先取消管理员身份。
+            const included = group !== 'administrator' && isAdministrator(user.groups);
+            const locked = lockedSelf || included;
             return (
               <li key={group}>
                 <label className={`flex items-start gap-3 bg-white/3 p-3 border border-white/10 rounded-xl ${locked ? 'opacity-70' : 'cursor-pointer'}`}>
@@ -163,7 +167,8 @@ function AdminUserPanel({ user, onChanged, onOpenModal }: {
                   <span className="min-w-0">
                     <span className="block font-medium text-[#e5e5e5] text-sm">{label} <code className="ml-1 font-normal text-[#a0a0a0] text-xs">{group}</code></span>
                     {description && <span className="block mt-0.5 text-[#a0a0a0] text-xs">{description}</span>}
-                    {locked && <span className="block mt-0.5 text-[#a0a0a0] text-xs">{t('admin/UsersAdminPage.CannotRevokeSelf')}</span>}
+                    {lockedSelf && <span className="block mt-0.5 text-[#a0a0a0] text-xs">{t('admin/UsersAdminPage.CannotRevokeSelf')}</span>}
+                    {included && <span className="block mt-0.5 text-[#a0a0a0] text-xs">{t('admin/UsersAdminPage.IncludedByAdministrator')}</span>}
                   </span>
                 </label>
               </li>

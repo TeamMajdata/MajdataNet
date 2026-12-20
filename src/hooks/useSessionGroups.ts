@@ -25,7 +25,7 @@ export function useSessionGroups(): SessionGroupsState {
   };
 }
 
-/** administrator 通过所有用户组的检查，与后端一致。 */
+/** 管理员属于所有用户组，后端会把全部组名列出来；单独认 administrator 是为了网页还不认识的新组。 */
 export function hasUserGroup(groups: readonly UserGroup[], group: UserGroup): boolean {
   return groups.includes('administrator') || groups.includes(group);
 }

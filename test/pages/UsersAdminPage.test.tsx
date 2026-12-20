@@ -22,7 +22,12 @@ function account(username: string, overrides: Partial<AdminUser> = {}): AdminUse
   };
 }
 
-/** 内存里的 api/admin/users：查询、创建、修改、封禁、解封和调整用户组，规则照后端文档。 */
+const ALL_GROUPS: UserGroup[] = ['eventOrganizer', 'administrator'];
+
+/**
+ * 内存里的 api/admin/users：查询、创建、修改、封禁、解封和调整用户组，规则照后端文档。
+ * 管理员属于所有组：加入管理员即拥有全部组，移出管理员即移出全部组，管理员不能单独移出其他组（409）。
+ */
 function fakeBackend(users: AdminUser[]) {
   const find = (username: string) => users.find((user) => user.username === username);
   return vi.fn<typeof fetch>(async (input, init) => {
@@ -42,7 +47,10 @@ function fakeBackend(users: AdminUser[]) {
     if (!user) return apiError(404, 40400, 'No such user');
     if (match[3]) {
       const group = match[3] as UserGroup;
-      user.groups = method === 'PUT' ? [...new Set([...user.groups, group])] : user.groups.filter((item) => item !== group);
+      const administrator = user.groups.includes('administrator');
+      if (group === 'administrator') user.groups = method === 'PUT' ? [...ALL_GROUPS] : [];
+      else if (method === 'DELETE' && administrator) return apiError(409, 40000, 'Administrators belong to every group');
+      else user.groups = method === 'PUT' ? [...new Set([...user.groups, group])] : user.groups.filter((item) => item !== group);
       return Response.json({ id: user.id, username: user.username, groups: user.groups });
     }
     if (match[2] === 'ban') {
@@ -129,14 +137,34 @@ describe('UsersAdminPage', () => {
     expect(writes(fetchMock)[1]).toEqual({ method: 'PUT', url: '/api3/api/admin/users/bob/groups/administrator', body: undefined });
     expect(confirmation()).toBeNull();
     expect(groupBox('administrator').checked).toBe(true);
+  });
+
+  it('shows an administrator in every group and removes them from all at once', async () => {
+    await render([account('carol', { groups: ['eventOrganizer', 'administrator'] })], '/admin/users?username=carol');
+
+    // 管理员属于所有组：其他组勾着但不能单独取消，账号上只显示“管理员”标签。
+    expect(groupBox('eventOrganizer').checked).toBe(true);
+    expect(groupBox('eventOrganizer').disabled).toBe(true);
+    expect(container.textContent).toContain('管理员属于所有身份组；要移出，请先取消管理员身份。');
+    expect(container.querySelector('h2')!.parentElement!.textContent).not.toContain('活动主办方');
+
+    await click(groupBox('administrator'));
+    expect(confirmation()!.textContent).toContain('确定取消 carol 的管理员身份吗？这会同时把账号移出其他所有身份组。');
+    await click(button('取消管理员', confirmation()!));
+
+    expect(writes(fetchMock)).toEqual([{ method: 'DELETE', url: '/api3/api/admin/users/carol/groups/administrator', body: undefined }]);
+    expect(groupBox('administrator').checked).toBe(false);
+    expect(groupBox('eventOrganizer').checked).toBe(false);
+    expect(groupBox('eventOrganizer').disabled).toBe(false);
 
     await click(groupBox('eventOrganizer'));
-    expect(writes(fetchMock)[2]).toEqual({ method: 'DELETE', url: '/api3/api/admin/users/bob/groups/eventOrganizer', body: undefined });
+    await click(groupBox('eventOrganizer'));
+    expect(writes(fetchMock)[2]).toEqual({ method: 'DELETE', url: '/api3/api/admin/users/carol/groups/eventOrganizer', body: undefined });
     expect(toast.success).toHaveBeenCalledWith('已移出活动主办方');
   });
 
   it('does not let the administrator demote or ban their own account', async () => {
-    await render([account('alice', { groups: ['administrator'] })], '/admin/users?username=alice');
+    await render([account('alice', { groups: ['eventOrganizer', 'administrator'] })], '/admin/users?username=alice');
 
     expect(groupBox('administrator').disabled).toBe(true);
     expect(container.textContent).toContain('不能把自己移出管理员组');

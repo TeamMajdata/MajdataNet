@@ -226,7 +226,7 @@ gitattributes file is from [gitattributes/gitattributes](https://github.com/gita
 
 | 身份组 | 能做什么 | 入口 |
 | --- | --- | --- |
-| `administrator`（管理员） | 管理所有账号和身份组，直接发布、修改、删除活动，审核活动申请；通过所有身份组的检查 | 用户菜单「管理后台」→ `/admin` |
+| `administrator`（管理员） | 管理所有账号和身份组，直接发布、修改、删除活动，审核活动申请；属于所有身份组 | 用户菜单「管理后台」→ `/admin` |
 | `eventOrganizer`（活动主办方） | 上传活动横幅，提交新建或修改活动的申请，批准后才发布 | 用户菜单「活动申请」→ `/user/event-applications` |
 
 管理后台（`src/pages/admin/`）由 `AdminLayout` 统一检查管理员身份并提供页签，子页面只负责内容：
@@ -242,6 +242,7 @@ gitattributes file is from [gitattributes/gitattributes](https://github.com/gita
 
 - 后端只按用户名精确查找账号，没有按昵称搜索的接口。
 - 管理员不能把自己移出管理员组，也不能封禁自己（后端同样拒绝）。
+- 后端把身份组存成位标志，管理员的所有位都是 1，所以管理员属于每一个身份组：它的 `groups` 里列着全部组名，每个组的成员里也有全部管理员。网页上管理员只显示「管理员」标签，用户菜单里不显示「活动申请」；管理员不能单独移出其他组，取消管理员身份会同时移出所有组（`src/utils/userGroups.ts`）。
 - 管理员创建账号、重置密码时，密码和注册、登录一样先取 MD5 再提交，账号才能用这个密码登录。
 - 新增身份组时：在 `src/types/user.ts` 的 `UserGroup`、`src/types/admin.ts` 的 `USER_GROUPS`、`src/utils/userGroups.ts` 的文案 key 和四个语言包的 `shared/UserGroups` 里各加一项。网页不认识的组会原样显示组名。
 
