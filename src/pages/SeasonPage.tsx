@@ -6,7 +6,9 @@ import { PageLayout, EventBanner } from '@/components';
 import SongCard from '@/components/song/SongCard';
 import SeasonLeaderboard from '@/components/season/SeasonLeaderboard';
 import CollectionSubscribeButton from '@/components/collection/CollectionSubscribeButton';
+import SectionLoading from '@/components/ui/SectionLoading';
 import { useEventClock } from '@/hooks/useEventClock';
+import { useEvents } from '@/hooks/useEvents';
 import { useSeasonCharts, type SeasonChartsState, type SeasonChartSummary } from '@/hooks/useSeasonCharts';
 import { getEventById } from '@/utils/eventsData';
 import { getSeasonStatus, validateSeasonEvent } from '@/utils/season';
@@ -17,7 +19,16 @@ import { SONG_GRID_CLASS } from '@/components/song/songGrid';
 export default function SeasonPage() {
   const { t } = useTranslation();
   const [searchParams] = useSearchParams();
-  const event = getEventById(searchParams.get('id') ?? '');
+  const { events, isLoading } = useEvents();
+  if (isLoading) {
+    return (
+      <PageLayout>
+        <SectionLoading />
+      </PageLayout>
+    );
+  }
+
+  const event = getEventById(events, searchParams.get('id') ?? '');
 
   const notFound = !event || event.type !== 'season';
   if (notFound || validateSeasonEvent(event).length > 0) {

@@ -1,12 +1,12 @@
 import { useTranslation } from 'react-i18next';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useUserContext } from '@/hooks';
+import { hasUserGroup, useSessionGroups, useUserContext } from '@/hooks';
 import UserAvatar from '@/components/user/UserAvatar';
 import { handleLogout as logoutUtil } from '@/utils';
 import Dropdown from './Dropdown';
 import { MOBILE_ICON_BUTTON } from './styles';
-import { LuFileMusic, LuHouse, LuListMusic, LuLogOut, LuTrophy } from 'react-icons/lu';
+import { LuClipboardList, LuFileMusic, LuHouse, LuListMusic, LuLogOut, LuShieldCheck, LuTrophy } from 'react-icons/lu';
 
 const MENU_ITEM = 'flex items-center gap-3 bg-transparent px-3 border-none rounded-lg w-full h-10 text-white/80 hover:text-white text-sm no-underline hover:bg-white/[0.06] transition-colors cursor-pointer';
 
@@ -20,6 +20,7 @@ interface UserMenuProps {
 export default function UserMenu({ username }: UserMenuProps) {
   const { t } = useTranslation();
   const { user } = useUserContext();
+  const { groups } = useSessionGroups();
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -42,6 +43,14 @@ export default function UserMenu({ username }: UserMenuProps) {
     { to: '/user/scores', label: t("shared/UserMenu.PersonalScores"), Icon: LuTrophy },
     { to: '/user/charts', label: t("shared/UserMenu.ChartsManagement"), Icon: LuFileMusic },
     { to: '/user/collections', label: t("shared/UserMenu.MyCollections"), Icon: LuListMusic },
+    // 活动申请只对主办方显示；管理员属于所有组（groups 里也有 eventOrganizer），但可以直接改活动，不用走申请
+    ...(groups.includes('eventOrganizer') && !groups.includes('administrator')
+      ? [{ to: '/user/event-applications', label: t("shared/UserMenu.EventApplications"), Icon: LuClipboardList }]
+      : []),
+    // 管理后台只对管理员显示：后端的 api/admin/* 和活动的直接修改都只允许 administrator 组
+    ...(hasUserGroup(groups, 'administrator')
+      ? [{ to: '/admin', label: t("shared/UserMenu.Administration"), Icon: LuShieldCheck }]
+      : []),
   ];
 
   // 桌面端（能悬停的设备）悬停展开，和顶栏的“榜单”“工具”一致；手机仍点击展开

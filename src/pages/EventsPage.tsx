@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { getEventHref } from '@/utils/eventLink';
-import { eventThumbSrc, fallbackToOriginal } from '@/utils/eventImage';
+import { eventImageSrc } from '@/utils/eventImage';
 /**
  * 活动页面
  * 使用 TailwindCSS 重现原样式
@@ -10,24 +10,25 @@ import { useState, useMemo } from 'react';
 import { LuCalendarRange } from 'react-icons/lu';
 import { useNavigate } from 'react-router-dom';
 import { useEventClock } from '@/hooks/useEventClock';
+import { useEvents } from '@/hooks/useEvents';
 import { PageLayout, EnhancedDescription, EventsFilter, TimelineModal } from '@/components';
 import {
   getEventStatusClass,
   getEventStatusText,
   getEventsWithTimeAgo,
   getCategoryTranslation,
-  getAllEvents,
 } from '@/utils/eventsData';
 import { EventCategory } from '@/types';
 
 export default function EventsPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  useEventClock(getAllEvents());
+  const { events } = useEvents();
+  useEventClock(events);
   const [selectedCategory, setSelectedCategory] = useState<EventCategory>(EventCategory.All);
   const [isTimelineModalOpen, setIsTimelineModalOpen] = useState(false);
 
-  const allEvents = getEventsWithTimeAgo()
+  const allEvents = getEventsWithTimeAgo(events)
     .sort((a, b) => new Date(b.createDate).getTime() - new Date(a.createDate).getTime());
 
   const categories = useMemo(() => {
@@ -110,8 +111,7 @@ export default function EventsPage() {
               <div className="relative w-full h-full overflow-hidden">
                 <img
                   className="block w-full h-full object-cover"
-                  src={eventThumbSrc(event.src)}
-                  onError={fallbackToOriginal(event.src)}
+                  src={eventImageSrc(event.imageKey)}
                   alt={event.alt}
                   loading="lazy"
                   decoding="async"

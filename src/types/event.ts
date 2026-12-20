@@ -35,7 +35,8 @@ export interface Event {
   type: EventType;
   /** Raw target ID, or a complete URL for outerLink. */
   asset: string;
-  src: string;
+  /** 横幅图片在对象存储中的 key，由 POST api/eventimage 返回；用 eventImageSrc 换成地址。 */
+  imageKey: string;
   alt: string;
   title: string;
   category: EventCategory;

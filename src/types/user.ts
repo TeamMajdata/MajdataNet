@@ -20,8 +20,8 @@ export interface UserBrief {
   avatarId: string;
 }
 
-/** 用户组；administrator 通过所有用户组的检查。 */
-export type UserGroup = 'administrator' | 'eventManager';
+/** 用户组；administrator 属于所有用户组，它的 groups 里列着全部组名。 */
+export type UserGroup = 'administrator' | 'eventOrganizer';
 
 /** GET account/session 的响应，只列出网页用到的字段。 */
 export interface SessionInfo {

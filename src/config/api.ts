@@ -25,6 +25,17 @@ export const endpoints = {
         ? `${apiroot3}/maiscore/sum/chart/by-uploader/${encodeURIComponent(uploader)}?page=${page}&pageSize=${pageSize}`
         : `${apiroot3}/maiscore/sum/all?page=${page}&pageSize=${pageSize}`,
   },
+  event: {
+    list: `${apiroot3}/event`,
+    item: (id: string) => `${apiroot3}/event/${encodeURIComponent(id)}`,
+    // POST multipart，字段 image；响应 { imageKey }，保存到活动的 imageKey
+    imageUpload: `${apiroot3}/eventimage`,
+    // 主办方（eventOrganizer）的活动申请：只能看到、修改、撤回自己提交的
+    applications: `${apiroot3}/event/applications`,
+    application: (id: string) => `${apiroot3}/event/applications/${encodeURIComponent(id)}`,
+    // 匿名，重定向到对象存储中的图片；imageKey 形如 EventImages/<32 位字母数字>.webp，斜杠保留为路径分隔
+    image: (imageKey: string) => `${apiroot3}/eventimage/${imageKey.split('/').map(encodeURIComponent).join('/')}`,
+  },
   recommend: {
     feed: (page: number, pageSize: number) => `${apiroot3}/recommend/feed?page=${page}&pageSize=${pageSize}`,
     impressions: `${apiroot3}/recommend/impressions`,
@@ -50,6 +61,17 @@ export const endpoints = {
   favorite: {
     list: `${apiroot3}/account/favorite/collection/list`,
     diff: `${apiroot3}/account/favorite/collection/diff`,
+  },
+  // 管理后台，全部要求 administrator 组
+  admin: {
+    groups: `${apiroot3}/admin/groups`,
+    groupMembers: (group: string) => `${apiroot3}/admin/groups/${encodeURIComponent(group)}/members`,
+    users: `${apiroot3}/admin/users`,
+    user: (username: string) => `${apiroot3}/admin/users/${encodeURIComponent(username)}`,
+    userGroup: (username: string, group: string) => `${apiroot3}/admin/users/${encodeURIComponent(username)}/groups/${encodeURIComponent(group)}`,
+    userBan: (username: string) => `${apiroot3}/admin/users/${encodeURIComponent(username)}/ban`,
+    eventApplications: `${apiroot3}/admin/event/applications`,
+    eventApplicationDecision: (id: string, decision: 'approve' | 'reject') => `${apiroot3}/admin/event/applications/${encodeURIComponent(id)}/${decision}`,
   },
   account: {
     profile: (username?: string) => `${apiroot3}/account/profile${username ? `?username=${encodeURIComponent(username)}` : ''}`,

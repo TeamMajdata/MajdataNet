@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { getLocale, useLanguage } from '@/i18n';
 import { getEventHref } from '@/utils/eventLink';
-import { eventThumbSrc, fallbackToOriginal } from '@/utils/eventImage';
+import { eventImageSrc } from '@/utils/eventImage';
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 
@@ -12,13 +12,13 @@ import 'swiper/css/pagination';
 import SearchBox from '@/components/search/SearchBox';
 
 import { useEventClock } from '@/hooks/useEventClock';
+import { useEvents } from '@/hooks/useEvents';
 import { PageLayout } from '@/components';
 import {
   getEventStatusClass,
   getEventStatusText,
   getNonFeaturedEventsCount,
   getActiveEvents,
-  getAllEvents,
   getTimeAgo,
   getCategoryTranslation,
 } from '@/utils/eventsData';
@@ -80,11 +80,12 @@ function EventsCarousel() {
 function DesktopEventsSwiper() {
   const { t } = useTranslation();
   const language = useLanguage();
-  useEventClock(getAllEvents());
-  const remainingEventsCount = getNonFeaturedEventsCount();
+  const { events } = useEvents();
+  useEventClock(events);
+  const remainingEventsCount = getNonFeaturedEventsCount(events);
 
   // 获取所有活跃的活动（进行中 + 即将开始）
-  const ongoingEvents = getActiveEvents().map((event) => ({
+  const ongoingEvents = getActiveEvents(events).map((event) => ({
       ...event,
       timeAgo: getTimeAgo(event.createDate),
       createDateFormatted: new Date(event.createDate).toLocaleDateString(getLocale(language), {
@@ -135,8 +136,7 @@ function DesktopEventsSwiper() {
                     <div className="relative w-full h-full overflow-hidden">
                       <img
                         className="block w-full h-full object-cover"
-                        src={eventThumbSrc(event.src)}
-                        onError={fallbackToOriginal(event.src)}
+                        src={eventImageSrc(event.imageKey)}
                         alt={event.alt}
                         loading="lazy"
                       />
@@ -198,9 +198,10 @@ function DesktopEventsSwiper() {
 // 移动端专用的 Swiper 组件
 function MobileEventsSwiper() {
   const language = useLanguage();
-  useEventClock(getAllEvents());
+  const { events } = useEvents();
+  useEventClock(events);
   // 获取所有活跃的活动（进行中 + 即将开始）
-  const ongoingEvents = getActiveEvents().map((event) => ({
+  const ongoingEvents = getActiveEvents(events).map((event) => ({
       ...event,
       timeAgo: getTimeAgo(event.createDate),
       createDateFormatted: new Date(event.createDate).toLocaleDateString(getLocale(language), {
@@ -250,8 +251,7 @@ function MobileEventsSwiper() {
                     <div className="relative w-full h-full overflow-hidden">
                       <img
                         className="w-full h-full object-cover"
-                        src={eventThumbSrc(event.src)}
-                        onError={fallbackToOriginal(event.src)}
+                        src={eventImageSrc(event.imageKey)}
                         alt={event.alt}
                         loading="lazy"
                       />

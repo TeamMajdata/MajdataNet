@@ -1,39 +1,25 @@
 /**
- * 活动数据处理工具函数
+ * 活动数据处理工具函数。活动列表由 useEvents() 提供，这里的函数只做计算。
  */
 
 import i18n, { getLocale } from '@/i18n';
 import type { Event, EventWithTimeInfo, EventCategory } from '@/types';
 import { EVENT_CATEGORY_I18N_KEYS } from '@/types/event';
 
-import eventsJson from '../../public/events.json';
-
-// 构建时打包 public/events.json：文件仍在 public 下对外可访问，
-// 但不再用顶层 await 在运行时请求（那会阻塞整个入口 chunk 的执行）。
-// CI 对 public/** 的改动同样触发构建，所以修改活动配置后依旧会生效。
-const eventsData: Event[] = eventsJson as Event[];
-
-/**
- * 获取所有活动数据
- */
-export function getAllEvents(): Event[] {
-  return eventsData;
-}
-
 /**
  * 获取其他活动数量（除了主页轮播显示的）
  */
-export function getNonFeaturedEventsCount(): number {
-  const activeEvents = getActiveEvents();
+export function getNonFeaturedEventsCount(events: Event[]): number {
+  const activeEvents = getActiveEvents(events);
   const displayedCount = Math.min(activeEvents.length, 2);
-  return Math.max(0, eventsData.length - displayedCount);
+  return Math.max(0, events.length - displayedCount);
 }
 
 /**
  * 根据ID获取单个活动
  */
-export function getEventById(id: string): Event | undefined {
-  return eventsData.find((event) => event.id === id);
+export function getEventById(events: Event[], id: string): Event | undefined {
+  return events.find((event) => event.id === id);
 }
 
 /**
@@ -55,8 +41,8 @@ export function getTimeAgo(createDate: string): string {
 /**
  * 获取带智能时间显示的活动数据
  */
-export function getEventsWithTimeAgo(): EventWithTimeInfo[] {
-  return eventsData.map((event) => ({
+export function getEventsWithTimeAgo(events: Event[]): EventWithTimeInfo[] {
+  return events.map((event) => ({
     ...event,
     timeAgo: getTimeAgo(event.createDate),
     createDateFormatted: new Date(event.createDate).toLocaleDateString(
@@ -92,8 +78,8 @@ export function isEventOngoing(event: Event): boolean {
 /**
  * 获取所有活跃的活动（进行中 + 即将开始的活动）
  */
-export function getActiveEvents(): Event[] {
-  return eventsData.filter((event) => isEventOngoing(event) || isEventUpcoming(event));
+export function getActiveEvents(events: Event[]): Event[] {
+  return events.filter((event) => isEventOngoing(event) || isEventUpcoming(event));
 }
 
 /**
@@ -132,29 +118,10 @@ export function getCategoryTranslation(category: EventCategory): string {
   return i18n.t(i18nKey);
 }
 
-// 预构建搜索关键词到活动的映射表（性能优化）
-let searchKeywordToEventMap: Map<string, Event> | null = null;
-
-function buildSearchKeywordMap(): Map<string, Event> {
-  if (searchKeywordToEventMap) return searchKeywordToEventMap;
-
-  searchKeywordToEventMap = new Map();
-
-  eventsData.forEach((event) => {
-    if (event.type === 'eventTag') {
-      searchKeywordToEventMap!.set(event.asset, event);
-    }
-  });
-
-  return searchKeywordToEventMap;
-}
-
 /**
- * 根据搜索关键词获取对应的活动（高性能版本）
+ * 根据搜索关键词获取对应的 eventTag 活动
  */
-export function getEventBySearchKeyword(searchKeyword: string): Event | null {
+export function getEventBySearchKeyword(events: Event[], searchKeyword: string): Event | null {
   if (!searchKeyword) return null;
-
-  const map = buildSearchKeywordMap();
-  return map.get(searchKeyword) || null;
+  return events.find((event) => event.type === 'eventTag' && event.asset === searchKeyword) ?? null;
 }

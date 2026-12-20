@@ -3,6 +3,7 @@
  */
 
 export { useUserContext, useUsername } from './useUserContext';
+export { useSessionGroups, hasUserGroup } from './useSessionGroups';
 export { useFavorites } from './useFavorites';
 export { useCollections } from './useCollections';
 

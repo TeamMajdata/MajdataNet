@@ -3,18 +3,18 @@ import { useLanguage } from '@/i18n';
 import { useEventClock } from '@/hooks/useEventClock';
 import { useSeasonCharts } from '@/hooks/useSeasonCharts';
 import { useSeasonRanking } from '@/hooks/useSeasonRanking';
-import { getAllEvents } from '@/utils/eventsData';
+import { useEvents } from '@/hooks/useEvents';
 import { getSeasonStatus, validateSeasonEvent } from '@/utils/season';
 import { Link } from 'react-router-dom';
 import { IoArrowForwardOutline, IoTrophyOutline } from 'react-icons/io5';
 import type { Event, RankedSeasonEntry } from '@/types/event';
-import { eventThumbSrc, fallbackToOriginal } from '@/utils/eventImage';
+import { eventImageSrc } from '@/utils/eventImage';
 import '@/styles/components/user-season-achievements.css';
 import { SECTION_HEADING_CLASS } from '@/components/ui/surface';
 
 export default function UserSeasons({ username }: { username: string }) {
   const { t } = useTranslation();
-  const events = getAllEvents();
+  const { events } = useEvents();
   const now = useEventClock(events);
   const seasons = events.flatMap(event => {
     if (event.type !== 'season' || validateSeasonEvent(event).length) return [];
@@ -88,12 +88,9 @@ function UserSeasonCard({ event, status, entry }: UserSeasonCardProps) {
 
   return (
     <Link to={`/season?id=${encodeURIComponent(event.id)}`} className={`user-season-card${entry.rank === 1 ? ' user-season-card--first' : ''}`}>
-      <img className="user-season-card__background" src={eventThumbSrc(event.src)} alt="" aria-hidden="true" loading="lazy"
-        onError={e => {
-          // 缩略图缺失先退回原图，原图也失败才隐藏
-          if (e.currentTarget.dataset.fallback) e.currentTarget.style.visibility = 'hidden';
-          else fallbackToOriginal(event.src)(e);
-        }} />
+      <img className="user-season-card__background" src={eventImageSrc(event.imageKey)} alt="" aria-hidden="true" loading="lazy"
+        // 图片加载失败时隐藏，不露出破图图标
+        onError={e => { e.currentTarget.style.visibility = 'hidden'; }} />
       <div className="user-season-card__main">
         <div className="user-season-card__meta">
           <span className={`user-season-card__status user-season-card__status--${status}`}>• {statusText}</span>

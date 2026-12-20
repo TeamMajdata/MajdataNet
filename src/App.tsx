@@ -2,7 +2,7 @@ import { Suspense, lazy, useState } from 'react';
 import { LazyMotion } from 'framer-motion';
 import { loadMotionFeatures } from '@/utils/loadMotionFeatures';
 import PageLoading from '@/components/ui/PageLoading';
-import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
+import { BrowserRouter as Router, Navigate, Routes, Route, useLocation } from 'react-router-dom';
 import { Helmet, HelmetProvider } from 'react-helmet-async';
 import { UserProvider } from '@/contexts/UserContext';
 import { TooltipProvider, ProtectedRoute, ScrollToTopListener } from '@/components';
@@ -34,6 +34,12 @@ const CollectionsHirobaPage = lazy(() => import('./pages/collection/HirobaPage')
 const SearchPage = lazy(() => import('./pages/SearchPage'));
 const CollectionPage = lazy(() => import('./pages/collection/CollectionPage'));
 const EditorPage = lazy(() => import('./pages/EditorPage'));
+const AdminLayout = lazy(() => import('./pages/admin/AdminLayout'));
+const EventsAdminPage = lazy(() => import('./pages/admin/EventsAdminPage'));
+const EventApplicationsAdminPage = lazy(() => import('./pages/admin/EventApplicationsAdminPage'));
+const GroupsAdminPage = lazy(() => import('./pages/admin/GroupsAdminPage'));
+const UsersAdminPage = lazy(() => import('./pages/admin/UsersAdminPage'));
+const EventApplicationsPage = lazy(() => import('./pages/user/EventApplicationsPage'));
 
 
 function RouteFallback() {
@@ -95,6 +101,16 @@ function AppRoutes() {
           <Route path="/transfer" element={<TransferPage />} />
           <Route path="/coauthor" element={<CoauthorPage />} />
           <Route path="/qrauth" element={<QRAuthPage />} />
+          {/* 主办方（eventOrganizer 组）提交活动申请；页面自己检查用户组 */}
+          <Route path="/user/event-applications" element={<EventApplicationsPage />} />
+          {/* 管理后台：AdminLayout 检查 administrator 组并提供页签，子页面只管内容 */}
+          <Route path="/admin" element={<AdminLayout />}>
+            <Route index element={<Navigate to="/admin/events" replace />} />
+            <Route path="events" element={<EventsAdminPage />} />
+            <Route path="event-applications" element={<EventApplicationsAdminPage />} />
+            <Route path="groups" element={<GroupsAdminPage />} />
+            <Route path="users" element={<UsersAdminPage />} />
+          </Route>
         </Route>
       </Routes>
       {showAuth && (

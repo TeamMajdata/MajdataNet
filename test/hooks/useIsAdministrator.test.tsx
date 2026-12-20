@@ -43,7 +43,7 @@ describe('useIsAdministrator', () => {
   });
 
   it('is false when the session lists other groups only', async () => {
-    fetchMock.mockResolvedValue(Response.json({ id: 's1', permissions: 131071, groups: ['eventManager'] }));
+    fetchMock.mockResolvedValue(Response.json({ id: 's1', permissions: 131071, groups: ['eventOrganizer'] }));
     await render();
     expect(container.textContent).toBe('false');
   });
