@@ -2,12 +2,11 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'react-toastify';
 import useSWR from 'swr';
-import { PageLayout } from '@/components';
+import { ADMIN_DANGER_SMALL_BUTTON_CLASS, ADMIN_PANEL_CLASS, ADMIN_PRIMARY_BUTTON_CLASS, ADMIN_SMALL_BUTTON_CLASS } from '@/components/admin/styles';
 import SectionLoading from '@/components/ui/SectionLoading';
 import EventEditorModal from '@/components/event/EventEditorModal';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { endpoints } from '@/config/api';
-import { hasUserGroup, useSessionGroups } from '@/hooks';
 import { getLocale } from '@/i18n';
 import type { Event } from '@/types/event';
 import { apiFetcher, apiRequest } from '@/utils/apiClient';
@@ -32,16 +31,11 @@ const statusBadgeClasses = {
   ended: 'bg-white/5 text-[#a0a0a0] border-white/15',
 } as const;
 
-const panelClass = 'bg-[rgba(255,255,255,0.05)] shadow-[0_8px_32px_rgba(0,0,0,0.2)] backdrop-blur-md p-4 sm:p-6 border border-white/10 rounded-2xl';
-const smallButtonClass = 'bg-white/5 hover:bg-white/10 px-3 py-1.5 border border-white/15 rounded-lg text-[#e5e5e5] text-sm no-underline cursor-pointer whitespace-nowrap';
-
-/** 活动管理：管理员列出、新建、编辑、删除 api/event 中的活动；后端只允许 administrator 组直接修改活动。 */
+/** 活动管理：管理员列出、新建、编辑、删除 api/event 中的活动；后端只允许 administrator 组直接修改活动，权限由 AdminLayout 检查。 */
 export default function EventsAdminPage() {
   const { t } = useTranslation();
-  const { groups, isLoading: isGroupsLoading } = useSessionGroups();
-  const canManage = hasUserGroup(groups, 'administrator');
   // 与 useEvents 共用缓存键，保存后首页和活动页也会拿到新数据。
-  const { data: events, error, mutate } = useSWR<Event[]>(canManage ? endpoints.event.list : null, apiFetcher, {
+  const { data: events, error, mutate } = useSWR<Event[]>(endpoints.event.list, apiFetcher, {
     revalidateOnFocus: false,
     shouldRetryOnError: false,
   });
@@ -108,87 +102,69 @@ export default function EventsAdminPage() {
     }
   };
 
-  if (isGroupsLoading) {
-    return (
-      <PageLayout>
-        <SectionLoading />
-      </PageLayout>
-    );
-  }
-
   return (
-    <PageLayout>
-      {/* PageLayout 不再渲染标题，和其他页面一样在页面里自己写 h1 */}
-      <h1 className="m-0 py-5 sm:py-8 font-semibold text-white! text-2xl! sm:text-3xl! text-left! tracking-tight">
-        {t('admin/EventsAdminPage.Title')}
-      </h1>
-      {!canManage ? (
-        <p className={`${panelClass} m-0 text-[#e5e5e5] text-center`}>{t('admin/EventsAdminPage.NoPermission')}</p>
-      ) : (
-        <section className={panelClass}>
-          <div className="flex flex-wrap items-center gap-3 mb-5">
-            <div className="flex flex-wrap gap-2" role="group">
-              {(Object.keys(statusLabelKeys) as StatusFilter[]).map((key) => (
-                <button key={key} type="button" aria-pressed={status === key} onClick={() => setStatus(key)}
-                  className={`px-3 py-1.5 border rounded-lg text-sm cursor-pointer ${status === key ? 'bg-white/15 border-white/40 text-white' : 'bg-white/5 border-white/10 text-[#a0a0a0] hover:text-[#e5e5e5]'}`}>
-                  {t(statusLabelKeys[key])} {counts[key]}
-                </button>
-              ))}
-            </div>
-            <input type="search" value={keyword} onChange={(e) => setKeyword(e.target.value)}
-              placeholder={t('admin/EventsAdminPage.Search')} aria-label={t('admin/EventsAdminPage.Search')}
-              className="flex-1 bg-white/5 px-3 py-1.5 border border-white/15 focus:border-white/40 rounded-lg outline-none min-w-48 text-[#e5e5e5] text-sm" />
-            <button type="button" onClick={() => openEditor()}
-              className="bg-[#3b82f6] hover:bg-[#2563eb] px-4 py-1.5 border-none rounded-lg font-medium text-white text-sm cursor-pointer">
-              {t('admin/EventsAdminPage.Create')}
-            </button>
+    <>
+      <section className={ADMIN_PANEL_CLASS} aria-label={t('admin/EventsAdminPage.Title')}>
+        <div className="flex flex-wrap items-center gap-3 mb-5">
+          <div className="flex flex-wrap gap-2" role="group">
+            {(Object.keys(statusLabelKeys) as StatusFilter[]).map((key) => (
+              <button key={key} type="button" aria-pressed={status === key} onClick={() => setStatus(key)}
+                className={`px-3 py-1.5 border rounded-lg text-sm cursor-pointer ${status === key ? 'bg-white/15 border-white/40 text-white' : 'bg-white/5 border-white/10 text-[#a0a0a0] hover:text-[#e5e5e5]'}`}>
+                {t(statusLabelKeys[key])} {counts[key]}
+              </button>
+            ))}
           </div>
+          <input type="search" value={keyword} onChange={(e) => setKeyword(e.target.value)}
+            placeholder={t('admin/EventsAdminPage.Search')} aria-label={t('admin/EventsAdminPage.Search')}
+            className="flex-1 bg-white/5 px-3 py-1.5 border border-white/15 focus:border-white/40 rounded-lg outline-none min-w-48 text-[#e5e5e5] text-sm" />
+          <button type="button" onClick={() => openEditor()} className={ADMIN_PRIMARY_BUTTON_CLASS}>
+            {t('admin/EventsAdminPage.Create')}
+          </button>
+        </div>
 
-          {error ? (
-            <div className="flex flex-col items-center gap-3 py-10 text-[#e5e5e5]">
-              <p className="m-0">{t('admin/EventsAdminPage.LoadFailed')}</p>
-              <button type="button" className={smallButtonClass} onClick={() => void mutate()}>{t('admin/EventsAdminPage.Retry')}</button>
-            </div>
-          ) : !events ? (
-            <SectionLoading className="py-10" />
-          ) : visibleEvents.length === 0 ? (
-            <p className="m-0 py-10 text-[#a0a0a0] text-center">{t('admin/EventsAdminPage.NoEvents')}</p>
-          ) : (
-            <ul className="flex flex-col gap-3 m-0 p-0 list-none">
-              {visibleEvents.map((event) => {
-                const eventStatus = getSeasonStatus(event, now);
-                const href = getEventHref(event);
-                return (
-                  <li key={event.id} className="flex sm:flex-row flex-col sm:items-center gap-4 bg-white/3 p-3 border border-white/10 rounded-xl">
-                    <img src={eventImageSrc(event.imageKey)} alt={event.alt} loading="lazy"
-                      className="bg-black/30 rounded-lg w-full sm:w-48 object-cover shrink-0" style={{ aspectRatio: '1279 / 372' }} />
-                    <div className="flex-1 min-w-0">
-                      <div className="flex flex-wrap items-center gap-2 mb-1">
-                        <span className={`px-2 py-0.5 border rounded-md text-xs ${statusBadgeClasses[eventStatus]}`}>{t(statusLabelKeys[eventStatus])}</span>
-                        <h3 className="m-0 overflow-hidden font-semibold text-[#e5e5e5] text-base text-ellipsis whitespace-nowrap">{event.title}</h3>
-                      </div>
-                      <p className="m-0 overflow-hidden text-[#a0a0a0] text-xs text-ellipsis whitespace-nowrap">
-                        <code>{event.id}</code> · {getCategoryTranslation(event.category)} · {event.type}: {event.asset}
-                      </p>
-                      <p className="m-0 mt-1 text-[#a0a0a0] text-xs">
-                        {dateFormat.format(new Date(event.createDate))} – {dateFormat.format(new Date(event.endDate))}
-                      </p>
+        {error ? (
+          <div className="flex flex-col items-center gap-3 py-10 text-[#e5e5e5]">
+            <p className="m-0">{t('admin/EventsAdminPage.LoadFailed')}</p>
+            <button type="button" className={ADMIN_SMALL_BUTTON_CLASS} onClick={() => void mutate()}>{t('admin/EventsAdminPage.Retry')}</button>
+          </div>
+        ) : !events ? (
+          <SectionLoading className="py-10" />
+        ) : visibleEvents.length === 0 ? (
+          <p className="m-0 py-10 text-[#a0a0a0] text-center">{t('admin/EventsAdminPage.NoEvents')}</p>
+        ) : (
+          <ul className="flex flex-col gap-3 m-0 p-0 list-none">
+            {visibleEvents.map((event) => {
+              const eventStatus = getSeasonStatus(event, now);
+              const href = getEventHref(event);
+              return (
+                <li key={event.id} className="flex sm:flex-row flex-col sm:items-center gap-4 bg-white/3 p-3 border border-white/10 rounded-xl">
+                  <img src={eventImageSrc(event.imageKey)} alt={event.alt} loading="lazy"
+                    className="bg-black/30 rounded-lg w-full sm:w-48 object-cover shrink-0" style={{ aspectRatio: '1279 / 372' }} />
+                  <div className="flex-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2 mb-1">
+                      <span className={`px-2 py-0.5 border rounded-md text-xs ${statusBadgeClasses[eventStatus]}`}>{t(statusLabelKeys[eventStatus])}</span>
+                      <h3 className="m-0 overflow-hidden font-semibold text-[#e5e5e5] text-base text-ellipsis whitespace-nowrap">{event.title}</h3>
                     </div>
-                    <div className="flex gap-2 shrink-0">
-                      <a className={smallButtonClass} href={href} target="_blank" rel="noreferrer">{t('admin/EventsAdminPage.View')}</a>
-                      <button type="button" className={smallButtonClass} onClick={() => openEditor(event)}>{t('admin/EventsAdminPage.Edit')}</button>
-                      <button type="button" onClick={() => askDelete(event)}
-                        className={`${smallButtonClass} hover:bg-[rgba(239,68,68,0.2)] hover:text-[#fca5a5]`}>
-                        {t('admin/EventsAdminPage.Delete')}
-                      </button>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </section>
-      )}
+                    <p className="m-0 overflow-hidden text-[#a0a0a0] text-xs text-ellipsis whitespace-nowrap">
+                      <code>{event.id}</code> · {getCategoryTranslation(event.category)} · {event.type}: {event.asset}
+                    </p>
+                    <p className="m-0 mt-1 text-[#a0a0a0] text-xs">
+                      {dateFormat.format(new Date(event.createDate))} – {dateFormat.format(new Date(event.endDate))}
+                    </p>
+                  </div>
+                  <div className="flex gap-2 shrink-0">
+                    <a className={ADMIN_SMALL_BUTTON_CLASS} href={href} target="_blank" rel="noreferrer">{t('admin/EventsAdminPage.View')}</a>
+                    <button type="button" className={ADMIN_SMALL_BUTTON_CLASS} onClick={() => openEditor(event)}>{t('admin/EventsAdminPage.Edit')}</button>
+                    <button type="button" onClick={() => askDelete(event)} className={ADMIN_DANGER_SMALL_BUTTON_CLASS}>
+                      {t('admin/EventsAdminPage.Delete')}
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
       {editing && (
         <EventEditorModal open={editorOpen} event={editing.event} existingIds={existingIds}
           onClose={() => setEditorOpen(false)} onExited={() => setEditing(null)} onSaved={handleSaved} />
@@ -203,6 +179,6 @@ export default function EventsAdminPage() {
         onConfirm={() => void handleDelete()}
         onCancel={() => setConfirmingDelete(false)}
       />
-    </PageLayout>
+    </>
   );
 }

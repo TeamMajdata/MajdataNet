@@ -1,8 +1,10 @@
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { LazyMotion, MotionGlobalConfig } from 'framer-motion';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { SWRConfig } from 'swr';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import AdminLayout from '@/pages/admin/AdminLayout';
 import EventsAdminPage from '@/pages/admin/EventsAdminPage';
 import type { Event } from '@/types/event';
 import { loadMotionFeatures } from '@/utils/loadMotionFeatures';
@@ -25,12 +27,13 @@ const mmfc15: Event = {
 
 const uploadedKey = 'EventImages/fedcba9876543210fedcba9876543210.webp';
 
-/** 内存里的 api/event、api/eventimage 和 account/session，按请求修改活动列表。 */
+/** 内存里的 api/event、api/eventimage 和 account/session，按请求修改活动列表；管理后台页签上的待审批数量读到的是空列表。 */
 function fakeBackend(groups: string[], events: Event[]) {
   return vi.fn<typeof fetch>(async (input, init) => {
     const url = String(input);
     const method = init?.method ?? 'GET';
     if (url === '/api3/api/account/session') return Response.json({ id: 's1', permissions: 131071, groups });
+    if (url === '/api3/api/admin/event/applications' && method === 'GET') return Response.json([]);
     if (url === '/api3/api/event' && method === 'GET') return Response.json(events);
     if (url === '/api3/api/eventimage' && method === 'POST') {
       const image = (init?.body as FormData).get('image') as File;
@@ -77,7 +80,16 @@ async function render(groups: string[], events: Event[]) {
   vi.stubGlobal('fetch', fetchMock);
   await act(async () => root.render(
     <LazyMotion features={loadMotionFeatures} strict>
-      <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}><EventsAdminPage /></SWRConfig>
+      <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+        {/* 和 App 里一样挂在管理后台的外壳下：权限由 AdminLayout 检查 */}
+        <MemoryRouter initialEntries={['/admin/events']}>
+          <Routes>
+            <Route path="/admin" element={<AdminLayout />}>
+              <Route path="events" element={<EventsAdminPage />} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </SWRConfig>
     </LazyMotion>,
   ));
   await settle();
@@ -117,7 +129,7 @@ describe('EventsAdminPage', () => {
     // 活动主办方只能通过活动申请提出修改，不能直接管理活动。
     await render(['eventOrganizer'], [mmfc15]);
 
-    expect(container.textContent).toContain('只有管理员可以管理活动。');
+    expect(container.textContent).toContain('只有管理员可以使用管理后台。');
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(['/api3/api/account/session']);
   });
 

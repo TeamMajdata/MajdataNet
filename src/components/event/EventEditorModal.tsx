@@ -1,6 +1,7 @@
-import { useMemo, useState, type ChangeEvent, type ReactNode } from 'react';
+import { useMemo, useState, type ChangeEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'react-toastify';
+import FormField from '@/components/admin/FormField';
 import Modal from '@/components/ui/Modal';
 import { endpoints } from '@/config/api';
 import { EVENT_CATEGORY_I18N_KEYS, type Event, type EventCategory, type EventType } from '@/types/event';
@@ -23,6 +24,15 @@ interface EventEditorModalProps {
   /** 关闭动画播完，可以卸载这个组件了。 */
   onExited: () => void;
   onSaved: (event: Event, created: boolean) => void;
+  /**
+   * 自定义提交，例如主办方把活动作为申请提交；不传则直接写入 api/event。
+   * 返回要交给 onSaved 的活动；抛出的错误由弹窗提示，表单保持打开。
+   */
+  onSubmit?: (event: Event, creating: boolean) => Promise<Event>;
+  /** 弹窗标题，默认按新建或编辑显示。 */
+  title?: string;
+  /** 提交按钮的文字，默认“保存”。 */
+  submitLabel?: string;
 }
 
 const typeLabelKeys = {
@@ -42,23 +52,11 @@ const assetHintKeys = {
 const fileInputClass = 'w-full rounded-lg bg-white/5 border border-white/15 px-2 py-1.5 text-[#a0a0a0] text-sm outline-none focus:border-white/40 disabled:opacity-60 cursor-pointer file:mr-3 file:px-3 file:py-1 file:border-0 file:rounded-md file:bg-white/10 file:text-[#e5e5e5] file:text-sm file:cursor-pointer';
 const inputClass = 'w-full rounded-lg bg-white/5 border border-white/15 px-3 py-2 text-[#e5e5e5] text-sm outline-none focus:border-white/40 disabled:opacity-60';
 
-function Field({ label, hint, error, children }: { label: string; hint?: string; error?: string; children: ReactNode }) {
-  return (
-    <label className="flex flex-col gap-1.5 min-w-0">
-      <span className="font-medium text-[#e5e5e5] text-sm">{label}</span>
-      {children}
-      {error
-        ? <span role="alert" className="text-[#fca5a5] text-xs">{error}</span>
-        : hint && <span className="text-[#a0a0a0] text-xs">{hint}</span>}
-    </label>
-  );
-}
-
 /**
- * 新建或编辑一个活动，左侧表单、右侧横幅预览；横幅选中后立刻上传到 api/eventimage，保存时直接调用 api/event。
+ * 新建或编辑一个活动，左侧表单、右侧横幅预览；横幅选中后立刻上传到 api/eventimage，保存时默认直接调用 api/event。
  * 表单内容在挂载时由 event 初始化，所以每次打开都要重新挂载（由 onExited 通知父组件卸载）。
  */
-export default function EventEditorModal({ open, event, existingIds, onClose, onExited, onSaved }: EventEditorModalProps) {
+export default function EventEditorModal({ open, event, existingIds, onClose, onExited, onSaved, onSubmit, title, submitLabel }: EventEditorModalProps) {
   const { t } = useTranslation();
   const creating = event === undefined;
   const [values, setValues] = useState<EventFormValues>(() => (event ? toEventForm(event) : emptyEventForm()));
@@ -130,15 +128,21 @@ export default function EventEditorModal({ open, event, existingIds, onClose, on
     setSaving(true);
     const body = toEventRequest(values);
     try {
-      const saved = await apiRequest<Event>(creating ? endpoints.event.list : endpoints.event.item(body.id), {
-        method: creating ? 'POST' : 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
+      const saved = onSubmit
+        ? await onSubmit(body, creating)
+        : await apiRequest<Event>(creating ? endpoints.event.list : endpoints.event.item(body.id), {
+          method: creating ? 'POST' : 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
       onSaved(saved, creating);
     } catch (error) {
-      if (error instanceof ApiError && error.status === 409) {
+      if (error instanceof ApiError && error.status === 409 && !onSubmit) {
         setServerErrors({ id: EVENT_FORM_ERRORS.idTaken });
+      } else if (error instanceof ApiError && error.status === 409) {
+        // 申请的冲突不止 ID 被占用（例如该活动已有待审批的申请，或申请已被处理），所以把后端的说明也显示出来。
+        if (creating) setServerErrors({ id: EVENT_FORM_ERRORS.idTaken });
+        toast.error(t('admin/EventsAdminPage.SaveFailed', { message: error.message }));
       } else if (error instanceof ApiError && error.status === 403) {
         toast.error(t('admin/EventsAdminPage.NoPermissionToSave'));
       } else {
@@ -161,7 +165,7 @@ export default function EventEditorModal({ open, event, existingIds, onClose, on
       className="p-5 sm:p-8 max-w-6xl"
     >
       <h2 id="event-editor-title" className="m-0 mb-6 font-semibold text-white! text-xl! text-left!">
-        {creating ? t('admin/EventsAdminPage.CreateTitle') : t('admin/EventsAdminPage.EditTitle')}
+        {title ?? (creating ? t('admin/EventsAdminPage.CreateTitle') : t('admin/EventsAdminPage.EditTitle'))}
       </h2>
       <form
         className="gap-8 grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
@@ -169,59 +173,59 @@ export default function EventEditorModal({ open, event, existingIds, onClose, on
         onSubmit={(e) => { e.preventDefault(); void save(); }}
       >
         <div className="gap-4 grid sm:grid-cols-2">
-          <Field label={t('admin/EventsAdminPage.FieldId')} hint={t('admin/EventsAdminPage.FieldIdHint')} error={shownError('id')}>
+          <FormField label={t('admin/EventsAdminPage.FieldId')} hint={t('admin/EventsAdminPage.FieldIdHint')} error={shownError('id')}>
             <input name="id" className={inputClass} value={values.id} disabled={!creating} autoComplete="off"
               onChange={(e) => update('id', e.target.value)} />
-          </Field>
-          <Field label={t('admin/EventsAdminPage.FieldCategory')}>
+          </FormField>
+          <FormField label={t('admin/EventsAdminPage.FieldCategory')}>
             <select name="category" className={inputClass} value={values.category}
               onChange={(e) => update('category', Number(e.target.value) as EventCategory)}>
               {EVENT_CATEGORY_I18N_KEYS.slice(1).map((key, index) => (
                 <option key={key} value={index + 1} className="bg-[rgb(24,24,30)]">{t(key)}</option>
               ))}
             </select>
-          </Field>
+          </FormField>
           <div className="sm:col-span-2">
-            <Field label={t('admin/EventsAdminPage.FieldTitle')} error={shownError('title')}>
+            <FormField label={t('admin/EventsAdminPage.FieldTitle')} error={shownError('title')}>
               <input name="title" className={inputClass} value={values.title} onChange={(e) => update('title', e.target.value)} />
-            </Field>
+            </FormField>
           </div>
-          <Field label={t('admin/EventsAdminPage.FieldType')}>
+          <FormField label={t('admin/EventsAdminPage.FieldType')}>
             <select name="type" className={inputClass} value={values.type}
               onChange={(e) => update('type', e.target.value as EventType)}>
               {EVENT_TYPES.map((type) => (
                 <option key={type} value={type} className="bg-[rgb(24,24,30)]">{t(typeLabelKeys[type])}</option>
               ))}
             </select>
-          </Field>
-          <Field label={t('admin/EventsAdminPage.FieldAsset')} hint={t(assetHintKeys[values.type])} error={shownError('asset')}>
+          </FormField>
+          <FormField label={t('admin/EventsAdminPage.FieldAsset')} hint={t(assetHintKeys[values.type])} error={shownError('asset')}>
             <input name="asset" className={inputClass} value={values.asset} autoComplete="off"
               onChange={(e) => update('asset', e.target.value)} />
-          </Field>
-          <Field
+          </FormField>
+          <FormField
             label={t('admin/EventsAdminPage.FieldImage')}
             hint={uploading ? t('admin/EventsAdminPage.Uploading') : t('admin/EventsAdminPage.FieldImageHint')}
             error={imageError ? t(imageError) : shownError('imageKey')}
           >
             <input name="image" type="file" accept={EVENT_IMAGE_ACCEPT} className={fileInputClass} disabled={uploading || saving}
               onChange={(e) => void uploadImage(e)} />
-          </Field>
-          <Field label={t('admin/EventsAdminPage.FieldAlt')} error={shownError('alt')}>
+          </FormField>
+          <FormField label={t('admin/EventsAdminPage.FieldAlt')} error={shownError('alt')}>
             <input name="alt" className={inputClass} value={values.alt} onChange={(e) => update('alt', e.target.value)} />
-          </Field>
-          <Field label={t('admin/EventsAdminPage.FieldStart')} error={shownError('start')}>
+          </FormField>
+          <FormField label={t('admin/EventsAdminPage.FieldStart')} error={shownError('start')}>
             <input name="start" type="datetime-local" step="1" className={`${inputClass} scheme-dark`} value={values.start}
               onChange={(e) => update('start', e.target.value)} />
-          </Field>
-          <Field label={t('admin/EventsAdminPage.FieldEnd')} error={shownError('end')}>
+          </FormField>
+          <FormField label={t('admin/EventsAdminPage.FieldEnd')} error={shownError('end')}>
             <input name="end" type="datetime-local" step="1" className={`${inputClass} scheme-dark`} value={values.end}
               onChange={(e) => update('end', e.target.value)} />
-          </Field>
+          </FormField>
           <div className="sm:col-span-2">
-            <Field label={t('admin/EventsAdminPage.FieldDescription')}>
+            <FormField label={t('admin/EventsAdminPage.FieldDescription')}>
               <textarea name="description" rows={5} className={`${inputClass} resize-y`} value={values.description}
                 onChange={(e) => update('description', e.target.value)} />
-            </Field>
+            </FormField>
           </div>
         </div>
 
@@ -235,7 +239,7 @@ export default function EventEditorModal({ open, event, existingIds, onClose, on
             </button>
             <button type="submit" disabled={saving || uploading}
               className="bg-[#3b82f6] hover:bg-[#2563eb] disabled:opacity-60 px-5 py-2 border-none rounded-lg font-medium text-white text-sm cursor-pointer">
-              {saving ? t('admin/EventsAdminPage.Saving') : t('admin/EventsAdminPage.Save')}
+              {saving ? t('admin/EventsAdminPage.Saving') : submitLabel ?? t('admin/EventsAdminPage.Save')}
             </button>
           </div>
         </div>
