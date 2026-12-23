@@ -15,6 +15,7 @@ import {
   LuRefreshCw, LuRotateCcw, LuRotateCw, LuSave, LuSearch, LuSquare,
 } from 'react-icons/lu';
 import type { IconType } from 'react-icons';
+import { defaultCover } from '@majdata/majview/skin';
 import MajView from '@/components/song/MajView';
 import DifficultyTabs from '@/components/editor/DifficultyTabs';
 import SimaiCodeEditor from '@/components/editor/SimaiCodeEditor';
@@ -44,7 +45,7 @@ import {
 import '@/styles/components/editor.css';
 
 /** 没在播放 / 没有 bg 时用 MajdataView 的默认底图 */
-const DEFAULT_COVER = '/majview/skin/Default_Background.png';
+const DEFAULT_COVER = defaultCover();
 
 const LEVEL_COUNT = 7;
 /** 播放器的倍速档位（和 MajView 控制条里的一致） */

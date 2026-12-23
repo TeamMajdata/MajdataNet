@@ -47,9 +47,6 @@ importers:
       monaco-editor:
         specifier: 0.57.0
         version: 0.57.0
-      pixi.js:
-        specifier: 8.23.0
-        version: 8.23.0
       react:
         specifier: ^19.2.4
         version: 19.2.4

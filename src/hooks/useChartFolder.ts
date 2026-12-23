@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { blankMaidata } from '@/utils/maidataEdit';
 import { endpoints } from '@/config/api';
-import { loadChartText } from '@/majview/chartCache';
+import { loadChartText } from '@majdata/majview/chart-cache';
 import { activationSnapshot, editorError, editorLog, editorWarn } from '@/utils/editorLog';
 
 export type ChartFolder = {

@@ -1,7 +1,26 @@
 import { defineConfig, type Plugin, type ProxyOptions } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import { readFileSync, readdirSync } from 'node:fs'
 import path from 'path'
+
+// 保留站点和旧链接使用的 /majview/skin/。开发时交给 Vite 直接提供子模块里的文件，
+// 生产构建才输出静态副本，public 目录不再维护第二份皮肤。
+const majViewSkin: Plugin = {
+  name: 'majview-skin',
+  configureServer(server) {
+    server.middlewares.use((req, _res, next) => {
+      if (req.url?.startsWith('/majview/skin/')) req.url = '/packages' + req.url
+      next()
+    })
+  },
+  generateBundle() {
+    const skin = path.resolve(__dirname, 'packages/majview/skin')
+    for (const file of readdirSync(skin)) {
+      this.emitFile({ type: 'asset', fileName: 'majview/skin/' + file, source: readFileSync(path.join(skin, file)) })
+    }
+  },
+}
 
 // cdn.majdata.net 开了防盗链，Referer 为 localhost / 局域网 IP 时封面返回 403。
 // 仅开发服务器（apply: 'serve'）注入 no-referrer；vite build 不会执行此插件，线上 index.html 不受影响。
@@ -36,7 +55,7 @@ const devProxyResponse: ProxyOptions['configure'] = (proxy) => {
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), tailwindcss(), devNoReferrer],
+  plugins: [react(), tailwindcss(), devNoReferrer, majViewSkin],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),

@@ -21,6 +21,7 @@ import { stripTmpTags } from '@/utils';
 import { parseTmpRichText } from '@/utils/richTextUtils';
 import { getDefaultChartLevel, parseRequestedLevel } from '@/utils/radar';
 import ChartRadar from '@/components/song/ChartRadar';
+import type { MarkRange } from '@majdata/majview';
 import { ChartMarkContext, type ChartMark, type ChartMarkTarget } from '@/components/song/chartMarks';
 import CoauthorCredits from '@/components/song/CoauthorCredits';
 import UserAvatar from '@/components/user/UserAvatar';
@@ -131,14 +132,12 @@ const mobileTabs = [OVERVIEW_TAB, COMMENTS_TAB, SCORES_TAB];
 type SongTab = typeof PREVIEW_TAB['id'] | typeof OVERVIEW_TAB['id'] | typeof COMMENTS_TAB['id'] | typeof SCORES_TAB['id'];
 
 // 打开页面就显示播放器（停在开头）；没有可预览的难度时只显示封面
-type MarkRange = { length: number; maxCombo: number } | null;
-
 function ChartPreview({ song, chartLevel, active, jump, onMarkRange }: {
   song: SongSummary;
   chartLevel?: number;
   active: boolean;
   jump: (ChartMark & { key: number }) | null;
-  onMarkRange: (range: MarkRange) => void;
+  onMarkRange: (range: MarkRange | null) => void;
 }) {
   const cover = useChartMediaUrl(endpoints.maichart.fullImage(song.id));
   const coverSrc = cover.src ?? endpoints.maichart.image(song.id);
@@ -179,7 +178,7 @@ function SongInfo({ data: song, focusId }: { data: SongSummary; focusId?: string
   // 评论排序：菜单放在评论区标题右边，评论区按它加载
   const [commentSort, setCommentSort] = useState<CommentSort>('best');
   // 评论里的时间 / combo：播放器报告当前谱面的范围，点了切到预览页签、把播放器滚到眼前并跳过去
-  const [markRange, setMarkRange] = useState<MarkRange>(null);
+  const [markRange, setMarkRange] = useState<MarkRange | null>(null);
   const [jump, setJump] = useState<(ChartMark & { key: number }) | null>(null);
   const previewRef = useRef<HTMLElement>(null);
   const searchLink = (text: string) => '/search?search=' + encodeURIComponent(text);

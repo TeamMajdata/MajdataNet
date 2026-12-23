@@ -1,6 +1,6 @@
 /**
  * Monaco（Monarch）用的 simai token 规则，scope 命名沿用 MajdataEdit-Neo 的 simai.tmLanguage.json，
- * 规则内容对应本仓库 src/majview/simai.js 的解析逻辑。
+ * 规则内容对应 @majdata/majview/simai 的解析逻辑。
  *
  * Monarch 按数组顺序逐条尝试、第一个匹配即采用（monaco 源码 monarchLexer 里是 for + break），
  * 所以顺序就是优先级，不能随意调整：
