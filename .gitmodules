@@ -1,0 +1,3 @@
+[submodule "packages/majview"]
+	path = packages/majview
+	url = ../MajdataView-js

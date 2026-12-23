@@ -21,6 +21,7 @@
     "events:thumbs": "bash scripts/gen-event-thumbs.sh"
   },
   "dependencies": {
+    "@majdata/majview": "workspace:*",
     "@radix-ui/react-tooltip": "^1.2.8",
     "@tailwindcss/vite": "^4.2.1",
     "axios": "^1.13.5",

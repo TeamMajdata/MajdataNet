@@ -1,2 +1,5 @@
+packages:
+  - packages/majview
+
 allowBuilds:
   esbuild: true
