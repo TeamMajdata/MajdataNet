@@ -2,7 +2,7 @@
 
 > 入口：`/song?id=<chartId>&level=<难度>&tab=<页签>`
 >
-> 核心链路：`SongPage` → `ChartPreview` → `MajView` → `src/majview/*`
+> 核心链路：`SongPage` → `ChartPreview` → 站点 `MajView` 封装 → `@majdata/majview` → `packages/majview/src/core/*`
 >
 > 同一套播放器也被编辑器复用；编辑器侧的用法见 [edit.md](edit.md)。
 
@@ -16,10 +16,10 @@
   - 背景图 / 背景 PV；
   - 波形时间轴（编辑器）与物量/连击浮层；
   - 播放器设置持久化。
-- 打开页面时先把谱面画出来，**第一次点播放才下载音乐**，避免每次看谱都拉整首歌。
+- 优先显示谱面，浏览器空闲时准备音乐。提前点击播放会立即开始准备。
 - 播放时间以音频时钟为准：画面、打击音、背景视频、时间轴、系统媒体控件都跟同一个时钟走。
 - 手机可用：判定盘正方形、手势操作、系统媒体控件、iOS 后台恢复。
-- 与页面解耦：`src/majview` 不认识接口、路由、账号，只接收地址/文本和回调。
+- 与页面解耦：`packages/majview/src/core` 不认识接口、路由、账号，只接收地址/文本和回调。
 
 ### 非目标
 
@@ -88,7 +88,7 @@ SongPage
 ```
 
 `ChartPreview` 只做三件事：算封面兜底、拼三个接口地址、把 `active/jump/onMarkRange` 透传给 `MajView`。
-播放器“只要三个地址”，不知道 `songId` 也不知道接口长什么样。
+播放器接收媒体地址和展示信息。站点封装通过 `MajViewHost` 注入翻译、倍速菜单和日志。预取和元数据读取使用 `@majdata/majview/chart-cache`，皮肤预取和编辑器默认底图使用 `@majdata/majview/skin`。
 
 ### 3.2 MajView 内部结构
 
@@ -124,25 +124,27 @@ SongPage
 
 | 模块 | 职责 | 关键导出 / 说明 |
 |---|---|---|
-| `src/majview/simai.js` | MajSimai 3.0.1 的 JS 移植：`readMaidata`、`parseChart`、`compileChart` | `compileChart(fields, level)` 读取 `inote_{level+1}` 和 `first_{level+1} ?? first` |
-| `src/majview/renderer.js` | PixiJS 判定盘：皮肤、轨道、note、slide、判定线、物量/连击文字 | `Board.create(host, 'webgl', skinBase, ui)`；`setChart` / `render(time)` / `destroy` |
-| `src/majview/audio.js` | Web Audio 播放：音乐、音效排程、时钟、搓碟 | `Transport.load` / `start` / `pause` / `move` / `setChart` / `scratch` |
-| `src/majview/timeline.js` | 音效时间表、开头 clock、判定/连击时间线、流速曲线 | `chartStart`、`soundEvents`、`scoreTimeline`、`noteSpeed` |
-| `src/majview/visualizer.js` | 波形时间轴绘制（BPM、拍线、逗号刻度、note 标记、光标三角） | `buildWaveform`、`bpmChanges`、`Visualizer` |
-| `src/majview/settings.ts` | 播放器设置、默认值、localStorage、旧版迁移、声道增益 | `VIEW_FIELDS`、`loadSettings`、`channelGains` |
-| `src/majview/gestures.js` | 判定盘手势参数、拖动进度换算 | `seekTarget`、各类阈值 |
-| `src/majview/analyzer.js` | 进度条上方的 64 根谱面密度柱 | 目前没有页面打开 `showAnalyzer` |
-| `src/majview/spectrum.js` + `spectrum.worker.js` | 整曲 FFT / Aurora 分频，给波形上色 | 失败时退回纯绿波形 |
-| `src/majview/perf.js` | 帧率、渲染耗时、DSP/视频偏差、长任务诊断 | `createPerf`、`perfForced` |
-| `src/majview/geometry.js` | 轨道角度、坐标、`clamp` | 镜像的 lane 映射按同一套角度约定推导，渲染和变换共用这套语义 |
-| `src/majview/chartCache.ts` | 同一谱面文本的请求合并，最多缓存 8 条 | 失败不缓存 |
-| `src/components/song/MajView.tsx` | 生命周期、播放控制、手势/键盘、视频同步、portal | 唯一把引擎接进页面的地方 |
-| `src/components/song/MajViewSettings.tsx` | 设置面板 | 滑块 + 数字框 + 开关 |
-| `src/components/song/MajViewVisualizer.tsx` | 时间轴画布外壳 | 每帧由 `MajView.frame()` 推进，自己没有 rAF |
-| `src/components/song/useMediaSession.ts` | 锁屏 / 控制中心 / 通知栏 | 用静音 `<audio>` 激活系统控件 |
+| `packages/majview/src/core/simai.js` | MajSimai 3.0.1 的 JS 移植：`readMaidata`、`parseChart`、`compileChart` | `compileChart(fields, level)` 读取 `inote_{level+1}` 和 `first_{level+1} ?? first` |
+| `packages/majview/src/core/renderer.js` | PixiJS 判定盘：皮肤、轨道、note、slide、判定线、物量/连击文字 | `Board.create(host, 'webgl', skinBase, ui)`；`setChart` / `render(time)` / `destroy` |
+| `packages/majview/src/core/audio.js` | Web Audio 播放：音乐、音效排程、时钟、搓碟 | `Transport.load` / `start` / `pause` / `move` / `setChart` / `scratch` |
+| `packages/majview/src/core/timeline.js` | 音效时间表、开头 clock、判定/连击时间线、流速曲线 | `chartStart`、`soundEvents`、`scoreTimeline`、`noteSpeed` |
+| `packages/majview/src/core/visualizer.js` | 波形时间轴绘制（BPM、拍线、逗号刻度、note 标记、光标三角） | `buildWaveform`、`bpmChanges`、`Visualizer` |
+| `packages/majview/src/core/settings.ts` | 播放器设置、默认值、localStorage、旧版迁移、声道增益 | `VIEW_FIELDS`、`loadSettings`、`channelGains` |
+| `packages/majview/src/core/gestures.js` | 判定盘手势参数、拖动进度换算 | `seekTarget`、各类阈值 |
+| `packages/majview/src/core/analyzer.js` | 进度条上方的 64 根谱面密度柱 | 目前没有页面打开 `showAnalyzer` |
+| `packages/majview/src/core/spectrum.js` + `spectrum.worker.js` | 整曲 FFT / Aurora 分频，给波形上色 | 失败时退回纯绿波形 |
+| `packages/majview/src/core/perf.js` | 帧率、渲染耗时、DSP/视频偏差、长任务诊断 | `createPerf`、`perfForced` |
+| `packages/majview/src/core/geometry.js` | 轨道角度、坐标、`clamp` | 镜像的 lane 映射按同一套角度约定推导，渲染和变换共用这套语义 |
+| `packages/majview/src/core/chartCache.ts` | 同一谱面文本的请求合并，最多缓存 8 条 | 失败不缓存 |
+| `src/components/song/MajView.tsx` | 站点适配 | 注入 i18n、SortMenu、编辑器日志 |
+| `packages/majview/src/MajView.tsx` | 生命周期、播放控制、手势/键盘、视频同步、portal | 歌曲页和编辑器共用 |
+| `packages/majview/src/skin.ts` | 默认资源路径和图集预取 | 开发及生产均使用站点的 `/majview/skin/` |
+| `packages/majview/src/MajViewSettings.tsx` | 设置面板 | 滑块 + 数字框 + 开关 |
+| `packages/majview/src/MajViewVisualizer.tsx` | 时间轴画布外壳 | 每帧由 `MajView.frame()` 推进，自己没有 rAF |
+| `packages/majview/src/useMediaSession.ts` | 锁屏 / 控制中心 / 通知栏 | 用静音 `<audio>` 激活系统控件 |
 | `src/components/song/preloadMajView.ts` | 谱面页预取 | 页面层策略，不放进引擎 |
 
-**依赖规则**：`src/majview` 不 import 页面、接口、路由、i18n；需要页面知道的事情（接口地址、A/B 页签、编辑器命令）都由 `MajView` 的 props 传进来。
+**依赖规则**：`packages/majview/src/core` 不 import 页面、接口、路由、i18n；需要页面知道的事情（接口地址、A/B 页签、编辑器命令）都由 `MajView` 的 props 传进来。
 
 ### 3.4 数据流
 
@@ -337,7 +339,7 @@ Song 页传 `gestures`；编辑器不传，所以判定盘上没有手势（编�
 - `touch-action`：手势开启时 `none`（不让浏览器接管横向/纵向滑动）；关闭时 `pan-y`（恢复页面竖向滚动）。
 - 整个 `.majview` 禁掉文字选择和长按菜单（输入框除外），避免 iOS 上选区落到物量/时间文字上。
 
-阈值常量集中在 `src/majview/gestures.js`，改手感只改那一处，并由 `test/majview/gestures.test.ts` 覆盖。
+阈值常量集中在 `packages/majview/src/core/gestures.js`，改手感只改那一处，并由 `packages/majview/test/majview/gestures.test.ts` 覆盖。
 
 ### 6.4 全屏与控制条自动隐藏
 
@@ -417,7 +419,7 @@ Song 页传 `gestures`；编辑器不传，所以判定盘上没有手势（编�
 - 没有 V2 时尝试读旧版 Unity 播放器的 `MajdataSettings`（逗号分隔，14 或 15 项）。
 - 只迁移 `NoteSpeed` / `TouchSpeed` / `BGCover` / `Combo`；**偏移和音量不迁移**（旧版偏移是给 Unity 校准的，旧版音量是 dB，换算不可靠）。
 - 字段数或数值形状对不上就整份跳过，回退默认值，不猜。
-- 迁移实现和测试在 `src/majview/settings.ts` / `test/majview/settings.test.ts`；
+- 迁移实现和测试在 `packages/majview/src/core/settings.ts` / `packages/majview/test/majview/settings.test.ts`；
   **不要再用 `VIEW_FIELDS` 的下标映射旧串**——`FirstOffset` 插入后曾导致整体错位一格。
 
 ## 7. 编辑器复用的部分
@@ -464,19 +466,20 @@ View 和 Edit 共用同一个 `MajView`，但传参不同：
 5. **逐难度 `&first_N`**：预览编译会优先用 `first_{N}`；编辑器的单元格时间轴目前只传全局 `&first`（见 [edit.md](edit.md) §11）。
 6. **`showAnalyzer`**：代码保留，但当前没有页面打开谱面密度柱。
 7. **性能诊断**：`?perf=1` 会持续采集 4 秒窗口的帧率/渲染/长任务数据，正式环境默认关闭；排查完记得关掉。
-8. **`src/majview` 的边界**：不要在这个目录里 import 接口或路由；页面级预取、i18n、埋点都应该留在 `components/song` 或页面层。
+8. **`packages/majview/src/core` 的边界**：不要在这个目录里 import 接口或路由；页面级预取、i18n、埋点都应该留在 `components/song` 或页面层。
 
 ## 10. 测试与验收
 
 | 范围 | 测试 |
 |---|---|
-| 谱面解析 / golden | `test/majview/simai.parity.test.ts`、`simai.compile.test.ts`、`scripts/gen-simai-golden.mjs` |
-| 音效时间表 / 时钟 | `test/majview/timeline.test.ts` |
-| 时间轴绘制 | `test/majview/visualizer.test.ts` |
-| 设置 / 迁移 | `test/majview/settings.test.ts` |
-| 手势参数 | `test/majview/gestures.test.ts` |
-| 频谱 / 密度 | `test/majview/spectrum.test.ts`、`analyzer.test.ts` |
-| 几何 | `test/majview/geometry.test.ts` |
+| 谱面解析 / golden | `packages/majview/test/majview/simai.parity.test.ts`、`simai.compile.test.ts`、`packages/majview/scripts/gen-simai-golden.mjs` |
+| 音效时间表 / 时钟 | `packages/majview/test/majview/timeline.test.ts` |
+| 时间轴绘制 | `packages/majview/test/majview/visualizer.test.ts` |
+| 设置 / 迁移 | `packages/majview/test/majview/settings.test.ts` |
+| 手势参数 | `packages/majview/test/majview/gestures.test.ts` |
+| 频谱 / 密度 | `packages/majview/test/majview/spectrum.test.ts`、`analyzer.test.ts` |
+| 几何 | `packages/majview/test/majview/geometry.test.ts` |
+| 歌曲页与播放器的交互 | `e2e/majview.spec.ts`（加载、播放、倍速、评论跳转、切换难度） |
 | 编辑器与播放器的交互 | `e2e/editor-audio-first.spec.ts`（First 改后打击音跟随、不中断播放） |
 | 手工验收 | 桌面 1440px + 手机 390px：播放/暂停、切页签、评论时间/combo 跳转、全屏、设置迁移；编辑器时间轴另见 [edit.md](edit.md) §6.5 |
 
