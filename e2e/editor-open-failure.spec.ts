@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import zh from '../src/locales/zh.json' with { type: 'json' };
 
 /**
  * 打开文件夹失败时必须有反馈。
@@ -65,6 +66,8 @@ test('desktop: failing to switch charts keeps the current chart and shows the re
   await page.goto('/editor');
   await page.getByRole('button', { name: '打开文件夹' }).click();
   await expect(page.locator('.editor-stage')).toBeVisible();
+  const board = page.locator('.editor-stage .majview-board canvas');
+  await expect(board).toBeVisible();
 
   // 第二次打开失败：浮层提示，谱面还在
   await page.evaluate(() => {
@@ -77,8 +80,9 @@ test('desktop: failing to switch charts keeps the current chart and shows the re
 
   const overlay = page.locator('.editor-error-overlay');
   await expect(overlay).toBeVisible();
-  await expect(overlay).toContainText('打开文件夹失败');
-  await expect(overlay).toContainText('blocked by policy');
+  // SecurityError 有单独的手势提示。普通拒绝的原始原因由上面的 NotAllowedError 用例覆盖。
+  await expect(overlay).toHaveText(zh['editor/useChartFolder'].NeedGesture);
+  await expect(board).toBeVisible();
   await expect(page.locator('.editor-stage')).toBeVisible();
   await expect(page.locator('.editor-field', { hasText: 'First' }).locator('input')).toHaveValue('4.11');
 });
