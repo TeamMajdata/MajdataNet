@@ -8,7 +8,7 @@
  * 这样 Ctrl+点击 / Ctrl+左右、拖动时间轴都能落在空逗号上，黄色小三角（光标时间）
  * 和文本光标始终是同一个位置。
  */
-import { parseChart } from '@/majview/simai.js';
+import { parseChart } from '@majdata/majview/simai';
 
 export type Timeline = {
   /** 每个逗号格子的开始时间（秒，已含 first 偏移） */

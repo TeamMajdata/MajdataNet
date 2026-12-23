@@ -15,7 +15,7 @@
 | [view.md](view.md) | 谱面预览的架构、数据流、播放状态机、控件与手势绑定、设置项、异常与降级 | 前端、播放器/引擎维护者 |
 | [edit.md](edit.md) | 编辑器的数据模型、脏状态与自动保存、布局、菜单/快捷键/指针绑定、与预览的契约 | 前端、编辑器维护者 |
 | [../analysis/editor-interaction-spec.md](../analysis/editor-interaction-spec.md) | 编辑器交互规格 v1：字段映射、六条决策、与 MajdataEdit-Neo 的差异、实现状态 | 想了解“为什么这样设计”的人 |
-| [../analysis/majview-module-graph.html](../analysis/majview-module-graph.html) | `majview` ↔ `SongPage` 的模块连线图 | 架构、依赖分析 |
+| [../analysis/majview-module-graph.html](../analysis/majview-module-graph.html) | `majview` ↔ `SongPage` 的模块连线图（拆分前快照） | 历史架构、依赖分析 |
 | [../changelog/](../changelog/) | 按日期记录的修复背景、验证方式和注意事项 | 排查回归、写发布说明 |
 
 ## 两个子系统的边界
@@ -30,10 +30,13 @@
    └─ ChartPreview                ├─ 难度页签 / 元信息
         │                         ├─ 波形时间轴（portal）
         ▼                         └─ 浮动窗（设置 / BPM / 谱面信息）
-      MajView ◀────────────────────────┘
+      站点 MajView 封装 ◀──────────────┘
         │
-        ├─ src/majview：解析、渲染、音频、时间轴、设置
-        └─ public/majview/skin：皮肤、音效、默认底图
+        ▼
+      @majdata/majview（Git 子模块）
+        │
+        ├─ packages/majview/src/core：解析、渲染、音频、时间轴、设置
+        └─ packages/majview/skin：皮肤、音效、默认底图
 ```
 
 | 维度 | View（`/song`） | Edit（`/editor`） |
@@ -72,8 +75,8 @@
 
 ### 目录与命名空间
 
-- 播放器设置：`src/majview/settings.ts`，存储键 `MajViewSettingsV2`（旧版 `MajdataSettings` 会迁移）。
-- 播放器皮肤/音效：`public/majview/skin/`。
+- 播放器设置：`packages/majview/src/core/settings.ts`，存储键 `MajViewSettingsV2`（旧版 `MajdataSettings` 会迁移）。
+- 播放器皮肤/音效：`packages/majview/skin/`。
 - View 文案：`song/SongPage`、`song/MajView`。
 - Edit 文案：`editor/EditorPage`、`editor/DifficultyTabs`、`editor/EditorWindow`、
   `editor/ChartInfoWindow`、`editor/BpmTapWindow`、`editor/useChartFolder`。
@@ -89,9 +92,9 @@
 
 ### 测试入口
 
-- 播放器引擎：`test/majview/*.test.ts`（解析、golden parity、时钟、设置迁移、手势参数、时间轴绘制）。
+- 播放器引擎：`packages/majview/test/majview/*.test.ts`（解析、golden parity、时钟、设置迁移、手势参数、时间轴绘制）。
 - 编辑器工具：`test/utils/maidataEdit.test.ts`、`simaiTimeline.test.ts`、`simaiMirror.test.ts`、`autosave.test.ts`。
-- 端到端：`e2e/editor-*.spec.ts`（打开失败、First/打击音等）；`pnpm test:e2e`。
+- 端到端：`e2e/majview.spec.ts`（歌曲页）、`e2e/editor-*.spec.ts`（打开失败、First/打击音等）；`pnpm test:e2e`。
 - 全量：`pnpm lint`、`pnpm test`、`pnpm i18n:check`；改解析或皮肤资源后再跑 `pnpm build`。
 
 ## 阅读顺序

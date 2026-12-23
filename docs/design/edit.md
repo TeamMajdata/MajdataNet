@@ -728,5 +728,5 @@ pnpm build
 
 - 早期规格与决策：[editor-interaction-spec.md](../analysis/editor-interaction-spec.md)
 - 播放器设计：[view.md](view.md)
-- 模块连线图：[majview-module-graph.html](../analysis/majview-module-graph.html)
+- 拆分前的模块连线图见 [majview-module-graph.html](../analysis/majview-module-graph.html)
 - 变更记录：[docs/changelog](../changelog/)

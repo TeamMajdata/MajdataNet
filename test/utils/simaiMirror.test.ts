@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { transformFumen, type MirrorKind } from '@/utils/simaiMirror';
-import { compileChart, readMaidata } from '@/majview/simai.js';
+import { compileChart, readMaidata } from '@majdata/majview/simai';
 
 const LANES = '1,2,3,4,5,6,7,8,';
 

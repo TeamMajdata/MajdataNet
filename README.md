@@ -43,7 +43,7 @@ MajdataNet v2.
 
 运行库精确固定为 `l2d@2.1.1`，通过动态导入延后加载。该版本包含内联兼容脚本和 WebAssembly；若部署环境配置了 CSP，其 `script-src` 需要允许 `'wasm-unsafe-eval'` 和 `'sha256-YSrAb8iIwZP/5DKDH/s4MXKZZ7IMyUSz3G3JYyi70q0='`。升级运行库时应重新校验内联脚本哈希，本次功能不添加或调整全站 CSP。
 
-运行 `pnpm test:e2e` 验收 1440px 桌面与 390px 手机视口，截图写入 `test-results/`，报告位于 `playwright-report/`。Windows 默认使用已安装的 Edge；其他系统先运行 `pnpm exec playwright install chromium`，也可以通过 `PLAYWRIGHT_CHANNEL` 指定浏览器。测试使用本地 API 数据和播放器替身，Live2D 使用真实模型资源。
+运行 `pnpm test:e2e` 验收 1440px 桌面与 390px 手机视口，截图写入 `test-results/`，报告位于 `playwright-report/`。Windows 默认使用已安装的 Edge；其他系统先运行 `pnpm exec playwright install chromium`，也可以通过 `PLAYWRIGHT_CHANNEL` 指定浏览器。播放器回归测试使用本地谱面和音频驱动真实的 MajView，Live2D 使用真实模型资源。
 
 运行时以 `loaded` 事件确认成功；加载期间保持隐藏，15 秒超时或加载失败后当前页面直接隐藏角色，不显示回退头像、提示或空白点击区。角色没有收起功能，也不使用任何头像；点击气泡只关闭对白，模型继续显示。拖动或方向键调整的位置保存在本地；读取旧存档时保留位置，忽略旧的 `collapsed` 状态。由于此版本运行库无法取消资源加载，超时任务仍由原控制器持有，待异步加载收尾后释放；不要在超时或切换页面时启动并行实例。
 
@@ -51,13 +51,25 @@ MajdataNet v2.
 
 ### 环境要求
 
-- Node.js 22（与 CI 一致）
-- pnpm 10（版本固定在 `packageManager`；可用 `corepack pnpm` 调用）
+- Node.js 22.12+（CI 使用 22）
+- pnpm 10（与 CI 一致）
 
 ### 安装依赖
 
+播放器 [MajdataView-js](packages/majview/README.md) 是 Git 子模块。首次克隆可使用 `git clone --recurse-submodules <MajdataNet 仓库地址>`。已有工作区、切换分支或部署拉取新提交后，在安装依赖前执行以下命令。
+
 ```bash
-pnpm install
+git submodule update --init --recursive
+pnpm install --frozen-lockfile
+```
+
+子模块地址 `../MajdataView-js` 相对于父仓库的远端解析。在线仓库应位于同一组织。使用 fork 时，可先执行 `git config submodule.packages/majview.url <播放器仓库地址>` 指定其他来源。只有需要用 .gitmodules 覆盖本地来源时才运行 `git submodule sync --recursive`。服务器上的 `pull_majnet.sh` 也需要在更新主仓库后检出匹配的子模块提交。
+
+若使用同级的本地仓库，可在 MajdataNet 根目录指定可信的本地来源。以下授权只针对本次子模块检出。
+
+```bash
+git config submodule.packages/majview.url "$(cd ../MajdataView-js && pwd)"
+git -c protocol.file.allow=always submodule update --init packages/majview
 ```
 
 ### 开发模式
@@ -104,9 +116,11 @@ src/
 ├── styles/           # 样式文件
 └── assets/           # 静态资源
 
+packages/
+└── majview/         # MajdataView-js 子模块，含 React 播放器、引擎、测试和默认皮肤
+
 public/               # 公共资源
 ├── icons/           # 图标
-├── majview/         # 网页预览播放器的皮肤和音效
 └── MiniGame/        # 小游戏资源
 
 docs/
@@ -124,11 +138,19 @@ docs/
 早期的交互规格与决策记录在 [docs/analysis/editor-interaction-spec.md](docs/analysis/editor-interaction-spec.md)，
 按日期记录的修复背景在 [docs/changelog](docs/changelog/)。
 
+## 播放器开发
+
+`@majdata/majview` 由 pnpm workspace 链接到 `packages/majview`。站点的 `src/components/song/MajView.tsx` 注入翻译、倍速菜单和日志。歌曲页和编辑器共用此入口。Vite 开发服务器和生产包继续提供 `/majview/skin/`，资源来自子模块，无需手工复制。
+
+1. 在播放器仓库的分支上修改源码，运行 `pnpm test` 和 `pnpm build` 后先提交并推送播放器。子模块通常处于 detached HEAD，直接在其中开发前先创建分支。
+2. 在 MajdataNet 检出需要的版本，运行 `git -C packages/majview fetch origin` 和 `git -C packages/majview checkout <提交或标签>`。依赖变化时运行 `pnpm install` 更新根锁文件。
+3. 运行 `pnpm lint`、`pnpm i18n:check`、`pnpm test`、`pnpm build`。播放器回归可使用 `pnpm test:e2e majview.spec.ts editor-audio-first.spec.ts`。将子模块指针及必要的锁文件和宿主调整一起提交。部署固定到父仓库记录的提交。
+
 ## 谱面解析
 
-`src/majview/simai.js` 是 [MajSimai](https://github.com/TeamMajdata/MajSimai) 3.0.1 的 JS 移植：`parseChart()` 复刻 `SimaiParser.ParseChart` 的 note 模型、标记与时间计算，`compileChart()` 再把它适配成 MajView 渲染器使用的模型。解析结果由 `test/fixtures/simai/` 里 MajSimai 实机生成的 golden 数据逐项校验，改完解析逻辑先跑 `pnpm test`；需要重新录制 golden 时运行 `pnpm simai:golden`（需要 .NET SDK 和 NuGet 还原）。
+`@majdata/majview/simai` 是 [MajSimai](https://github.com/TeamMajdata/MajSimai) 3.0.1 的 JS 移植。根目录的 `pnpm test` 会一起运行子模块的引擎单测和 golden 校验。`pnpm simai:golden` 通过 .NET 10 SDK 重新生成参考数据，详见[测试样本说明](packages/majview/test/fixtures/simai/README.md)。
 
-滑条的几何形状（箭头位置、朝向和终点箭头）在 `src/majview/generated/paths.json`，由 MajdataPlay 的 `Assets/Prefabs/Game/Slides` 生成：`pnpm majview:paths`，默认读取同级目录下的 MajdataPlay，也可以用参数或 `MAJDATAPLAY_SLIDES` 指定（例如 `node scripts/gen-majview-paths.mjs E:/MajdataPlay/Assets/Prefabs/Game/Slides`）。默认只重算已经存在文件里的形状；MajdataPlay 新增了 prefab（比如 `1v1` 用的 `Star_V_1`）时，把形状名跟在目录参数后面一起传进来。改了布局或升级了皮肤资源后重新生成并跑 `pnpm test`。
+`pnpm majview:paths` 从同级 MajdataPlay 的 `Assets/Prefabs/Game/Slides` 生成 `packages/majview/src/core/generated/paths.json`。也可以设置 `MAJDATAPLAY_SLIDES` 或向命令传入预制件目录，在目录参数后追加新形状名。两个生成命令都会写入子模块，按上面的顺序提交。
 
 ## 路由说明
 

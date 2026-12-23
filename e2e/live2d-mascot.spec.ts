@@ -309,9 +309,12 @@ test('desktop: drag and keyboard position persist while legacy collapsed prefere
   expect((await mascot.boundingBox())!.x).toBeCloseTo(moved.x + 16, 0);
   expect((await mascot.boundingBox())!.y).toBeCloseTo(moved.y, 0);
   await page.setViewportSize({ width: 800, height: 600 });
-  const clamped = (await mascot.boundingBox())!;
-  expect(clamped.x + clamped.width).toBeLessThanOrEqual(788);
-  expect(clamped.y + clamped.height).toBeLessThanOrEqual(588);
+  // The browser can acknowledge the new viewport before React handles the resize event.
+  await expect(async () => {
+    const clamped = (await mascot.boundingBox())!;
+    expect(clamped.x + clamped.width).toBeLessThanOrEqual(788);
+    expect(clamped.y + clamped.height).toBeLessThanOrEqual(588);
+  }).toPass({ timeout: 3000 });
 });
 
 test('mobile: no mascot, runtime, model or focus targets', async ({ page }, info) => {

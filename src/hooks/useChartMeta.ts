@@ -3,7 +3,7 @@ import useSWR from 'swr';
 import { endpoints } from '@/config/api';
 import { useChartMediaUrl } from './useChartMediaUrl';
 import { parseChartBpm } from '@/utils/simai';
-import { loadChartText } from '@/majview/chartCache';
+import { loadChartText } from '@majdata/majview/chart-cache';
 
 /** maidata.txt 只有几 KB；它和音频都重定向到 CDN，不需要带登录信息 */
 const fetchText = (url: string) => loadChartText(url);

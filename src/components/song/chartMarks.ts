@@ -1,16 +1,10 @@
 import { createContext } from 'react';
+import type { ChartMark, MarkRange } from '@majdata/majview';
 
-/** 评论里的谱面位置：时间（秒，按播放器显示的时间，包含开头 clock）或 combo 数 */
-export interface ChartMark {
-  kind: 'time' | 'combo';
-  value: number;
-}
+export type { ChartMark } from '@majdata/majview';
 
 /** 当前预览谱面的范围，以及跳过去的方法；谱面还没加载好时为 null */
-export interface ChartMarkTarget {
-  /** 播放器显示的总时长（秒） */
-  length: number;
-  maxCombo: number;
+export interface ChartMarkTarget extends MarkRange {
   jump: (mark: ChartMark) => void;
 }
 

@@ -18,6 +18,7 @@ async function answerTimes(page: Page) {
 }
 
 test('desktop: changing First moves the note sounds, not just the picture', async ({ page }) => {
+  await page.route('**/api3/**', route => route.fulfill({ status: 401 }));
   await page.addInitScript(({ chart }) => {
     localStorage.setItem('languageChoice', 'zh');
     (window as unknown as { showDirectoryPicker?: unknown }).showDirectoryPicker = async () => ({
@@ -49,7 +50,12 @@ test('desktop: changing First moves the note sounds, not just the picture', asyn
 
   const play = page.locator('.editor-playback button').nth(1);
   await play.click();
-  await page.waitForFunction(() => Boolean((window as unknown as { __majviewDebug?: { transport: unknown } }).__majviewDebug?.transport));
+  // 预加载也会创建 Transport。等时钟实际推进后再改 First，才能检验是否跳回开头。
+  await page.waitForFunction(() => {
+    const debug = (window as unknown as { __majviewDebug?: { transport: { playing: boolean; time: number } | null } }).__majviewDebug;
+    return debug?.transport?.playing && debug.transport.time > 0.2;
+  });
+  await expect(page.locator('.editor-timeline .majview-visualizer')).toBeVisible();
 
   const first = page.locator('.editor-field', { hasText: 'First' }).locator('input');
   const rounded = async () => (await answerTimes(page)).map((time) => Math.round(time * 100) / 100);
@@ -70,5 +76,5 @@ test('desktop: changing First moves the note sounds, not just the picture', asyn
     return { playing: transport?.playing ?? false, time: transport?.time ?? 0 };
   });
   expect(state.playing).toBe(true);
-  expect(state.time).toBeGreaterThan(0);
+  expect(state.time).toBeGreaterThan(0.2);
 });

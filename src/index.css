@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@source "../packages/majview/src";
 
 @import "./styles/components/events.css";
 @import "./styles/components/toast.css";
