@@ -244,7 +244,7 @@ Monaco 光标移动
 时间轴拖动
   → MajView seek + scratch
   → onTimelineScrub(seconds) → positionAt → 移动光标
-  → 松开 onTimelineScrubEnd → 焦点还给编辑器
+  → 松开 onTimelineScrubEnd → 焦点还给编辑器（触摸拖动不还，见 6.4「手机端和触摸操作不抢焦点」）
 ```
 
 ## 5. 布局
@@ -407,9 +407,10 @@ Monaco 编辑器
 - 这两组键在编辑器里由 `editor.addCommand(KeyMod.CtrlCmd | KeyCode.*Arrow)` 注册，盖掉 Monaco 自带的「Ctrl+上下 = 滚动」「Ctrl+左右 = 按词移动」；焦点在编辑器外面时由页面级 `keydown` 兜底，并按 `defaultPrevented` 跳过，保证一次按键只跳一次。
 - 光标跳完正停在逗号后时，向左要从前两个字符开始找，否则原地不动（代码里有 `offset >= 2` 的处理）。
 
-**手机端不抢焦点**
+**手机端和触摸操作不抢焦点**
 
 - 窄屏（`max-width: 820px`，和编辑器手机布局同一个断点）下，代码里的程序化 `focus()` 全部跳过：拖动时间轴结束、关闭右键菜单、执行镜像变换后都不再把焦点塞回编辑器，否则手机上软键盘会直接弹出来盖住画面。
+- 比断点宽的触摸设备（iPad、横屏手机）按最近一次输入方式判断（`useTouchInputRef`）：手指或触控笔操作后同样不还焦点；接鼠标、触控板或实体键盘操作时按桌面处理。
 - 桌面端行为不变：拖时间轴、关菜单、变换之后焦点回到编辑器，可以直接接着打字。
 - 用户直接点编辑区时仍由浏览器正常聚焦（没有拦默认行为）。
 
@@ -442,7 +443,7 @@ Monaco 编辑器
 
 - `pointerdown`：暂停播放、`context.resume()`（借用户手势恢复 AudioContext）、开始记录起点与 `secondsPerPixel`。
 - `pointermove`：`seek` 到目标时间；按手速调 `Transport.scratch(time, rate)` 播 0.03s 片段（DJ 搓碟）；`onTimelineScrub(seconds)` 把光标移到对应格子。
-- `pointerup` / `cancel`：`stopScratch()`，`onTimelineScrubEnd()` 把焦点还给编辑器。
+- `pointerup` / `cancel`：`stopScratch()`，`onTimelineScrubEnd()` 把焦点还给编辑器（触摸拖动除外）。
 - 时间轴是唯一在编辑器里能拖动定位的地方（判定盘手势在编辑器关闭）。
 
 **缩放**
@@ -616,7 +617,7 @@ Monaco 编辑器
 | `timelineHost` | `.editor-timeline` | portal 宿主 |
 | `caretTime` | `timeAtPosition(...)` | 时间轴顶部黄色三角 |
 | `onTimelineScrub` | `handleTimelineScrub` | 拖动时移动文本光标 |
-| `onTimelineScrubEnd` | `focusEditor` | 松开后焦点回编辑器 |
+| `onTimelineScrubEnd` | `focusEditor` | 松开后焦点回编辑器（触摸拖动除外） |
 | `preloadVideo` | `true` | 谱面就绪就预加载 PV |
 | `allowEmptyChart` | `true` | 空难度也能听音乐/看波形 |
 | `judgeArea` | `judgeArea \|\| holdCtrl` | 显示判定区 |
