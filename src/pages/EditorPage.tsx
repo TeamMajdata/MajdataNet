@@ -25,6 +25,7 @@ import EditorWindow from '@/components/editor/EditorWindow';
 import EditorContextMenu from '@/components/editor/EditorContextMenu';
 import { useChartFolder, type PickedDir } from '@/hooks/useChartFolder';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { useTouchInputRef } from '@/hooks/useTouchInputRef';
 import { editorLog, editorWarn } from '@/utils/editorLog';
 import type { SimaiEditor } from '@/components/song/monacoSimai';
 import { clearDraft, readDraft, shouldOfferRestore, writeDraft } from '@/utils/autosave';
@@ -106,6 +107,7 @@ export default function EditorPage() {
   const [time, setTime] = useState(0);
   /** 手机端（和编辑器窄屏布局同一个断点）：不要自动把焦点给文本编辑器，否则软键盘会弹出来盖住画面 */
   const isMobile = useMediaQuery('(max-width: 820px)');
+  const touchInputRef = useTouchInputRef();
   const [saving, setSaving] = useState(false);
   const [hasSelection, setHasSelection] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -355,11 +357,14 @@ export default function EditorPage() {
     handleCtrlClickLine(nextPosition.lineNumber, nextPosition.column);
   }, [handleCtrlClickLine]);
 
-  /** 拖动时间轴结束后把焦点还给文本编辑器（手机端不抢焦点，免得软键盘弹出来） */
+  /**
+   * 操作完编辑器外面的东西（拖时间轴、关菜单、变换）后把焦点还给文本编辑器。
+   * 手机布局和触摸操作都不还，免得软键盘弹出来：iPad、横屏手机比手机断点宽，只看宽度会漏掉。
+   */
   const focusEditor = useCallback(() => {
-    if (isMobile) return;
+    if (isMobile || touchInputRef.current) return;
     editorRef.current?.focus();
-  }, [isMobile]);
+  }, [isMobile, touchInputRef]);
 
   /** 拖动时间轴：把文本光标挪到对应音符上 */
   const handleTimelineScrub = useCallback((seconds: number) => {
@@ -383,8 +388,8 @@ export default function EditorPage() {
       text: transformFumen(source, kind),
       forceMoveMarkers: true,
     }]);
-    if (!isMobile) editor.focus();
-  }, [isMobile]);
+    focusEditor();
+  }, [focusEditor]);
 
   /** 弹菜单前重新读一次选区：`hasSelection` 是 Monaco 的事件推上来的，偶尔会比真实选区慢一拍 */
   const openTextMenu = useCallback((x: number, y: number) => {
@@ -399,8 +404,8 @@ export default function EditorPage() {
     const active = document.activeElement as HTMLElement | null;
     const fromMenu = Boolean(active?.closest('.editor-context-menu'));
     setTextMenu(null);
-    if (fromMenu && !isMobile) requestAnimationFrame(() => editorRef.current?.focus());
-  }, [isMobile]);
+    if (fromMenu) requestAnimationFrame(focusEditor);
+  }, [focusEditor]);
 
   /** `=`：在文本光标的位置打开同一个菜单（坐标换算成屏幕坐标） */
   const openTextMenuAtCaret = useCallback(() => {
