@@ -9,7 +9,14 @@ vi.mock('@/components/user/UserAvatar', () => ({ default: () => null }));
 
 it('only lists scores for the difficulty selected in the page header', async () => {
   const player = { username: 'chart fan', nickname: 'Chart Fan' };
-  const scores = [[], [], [], [{ player, acc: 99.125, comboState: 0 }], []];
+  const scores = [[], [], [
+    { player, acc: 100, comboState: 2, userAgent: 'MajdataPlay Android/2.1' },
+    { player: { username: 'mobile' }, acc: 98, comboState: 1, userAgent: 'MajdataPlay iOS/2.1' },
+  ], [
+    { player, acc: 99.125, comboState: 0, userAgent: 'MajdataPlay/2.1 (Linux)' },
+    { player: { username: 'legacy' }, acc: 97, comboState: 0 },
+    { player: { username: 'other' }, acc: 96, comboState: 1, userAgent: 'MajdataPlay/2.0.5' },
+  ], []];
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   vi.stubGlobal('fetch', vi.fn(async () => Response.json({ scores })));
   const container = document.createElement('div');
@@ -24,6 +31,15 @@ it('only lists scores for the difficulty selected in the page header', async () 
     await render(3);
     expect(container.querySelector('ol')?.textContent).toContain('99.1250%');
     expect(container.querySelector('a')?.getAttribute('href')).toBe('/space?id=chart%20fan');
+    expect(container.querySelector('svg')).toBeNull();
+    expect(container.innerHTML).not.toContain('MajdataPlay/');
+    await render(2);
+    const icons = Array.from(container.querySelectorAll('svg'));
+    expect(icons.map(icon => icon.getAttribute('aria-label'))).toEqual(['Android', 'iOS']);
+    expect(icons.map(icon => icon.querySelector('title')?.textContent)).toEqual(['Android', 'iOS']);
+    const shapes = icons.map(icon => Array.from(icon.querySelectorAll('rect, path'), node => node.outerHTML));
+    expect(shapes[0].length).toBeGreaterThan(0);
+    expect(shapes[0]).toEqual(shapes[1]);
     await render(4);
     expect(container.querySelector('li')).toBeNull();
     expect(container.textContent).toContain('暂无成绩记录');
