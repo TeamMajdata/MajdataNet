@@ -1,12 +1,8 @@
 import { endpoints } from '@/config/api';
-import type { Song } from '@/types/song';
+import type { OnlineChartInfo, Song } from '@/types/song';
 import { apiRequest, jsonRequest } from './apiClient';
 
-/** One item of `POST /api/maichart/info`; only the fields the frontend reads are typed. */
-export interface OnlineChartInfo {
-  metadata: Omit<Song, 'levels'> & { levels: (string | null)[] };
-  levelHashes: (string | null)[];
-}
+export type { OnlineChartInfo } from '@/types/song';
 
 /**
  * Loads the metadata of several charts with one request, in the order of `ids`.

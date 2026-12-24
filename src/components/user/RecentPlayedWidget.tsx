@@ -22,7 +22,7 @@ const fetcher = async (...args: Parameters<typeof fetch>) =>
  * 将 RecentPlayedData 转换为 Score 类型
  */
 function convertToScore(data: RecentPlayedData): Score {
-  const chartLevel = parseInt(data.level);
+  const chartLevel = Number(data.level);
   const levels = new Array(chartLevel + 1).fill('');
   levels[chartLevel] = data.difficulty;
 
@@ -33,7 +33,8 @@ function convertToScore(data: RecentPlayedData): Score {
     },
     dxScore: 0,
     comboState: data.comboState,
-    chartLevel: chartLevel,
+    userAgent: data.userAgent,
+    chartLevel,
     hash: '',
     chartInfo: {
       id: data.chartId,
