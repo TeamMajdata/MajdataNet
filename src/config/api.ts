@@ -1,9 +1,12 @@
 export const apiroot3 = '/api3/api';
 
-// 歌单 (Collection) 和收藏 (Favorite) 相关的 API 端点
 export const endpoints = {
+  ping: `${apiroot3}/Ping`,
+  info: `${apiroot3}/info`,
   // 成绩排行与统计，统一位于 /api/maiscore 下
   maiscore: {
+    // POST LevelScoreRequest，客户端信息由服务端从请求头读取。
+    submitLevel: (levelHash: string) => `${apiroot3}/maiscore/level/${encodeURIComponent(levelHash)}`,
     // 单谱面排行榜，响应 { hash, levelHashes, scores }：levelHashes 固定 7 项，下标为难度序号，
     // 没有 inote 的难度为 null；scores[level] 为该难度按 level hash 查到的前 10 名，共 8 项，最后一项恒为空数组
     chartLeaderboard: (chartId: string | number) =>
@@ -14,12 +17,20 @@ export const endpoints = {
       `${apiroot3}/maiscore/leaderboard/chart/by-level/${encodeURIComponent(levelHash)}`,
     // POST，按谱面 Id 集合（请求体 songIds）和时间段统计排行（季赛榜）
     periodLeaderboard: `${apiroot3}/maiscore/leaderboard/period`,
-    // 成绩总和榜；uploader 为空时为全站榜，否则只统计该上传者的谱面
+    heatmap: (userId: string, days = 365) =>
+      `${apiroot3}/maiscore/history/heatmap?userId=${encodeURIComponent(userId)}&days=${days}`,
     // 个人 rating 雷达：前 50 个「谱面 + 难度」的加权平均，best 与 account/scores 的元素结构相同
     rating: (username: string) =>
       `${apiroot3}/maiscore/rating/by-username/${encodeURIComponent(username)}`,
     authorScoreSums: (username: string, page: number, pageSize: number) =>
       `${apiroot3}/maiscore/sum/chart/by-author/${encodeURIComponent(username)}?page=${page}&pageSize=${pageSize}`,
+    chartScoreSums: (chartId: string, page = 0, pageSize = 30) =>
+      `${apiroot3}/maiscore/sum/chart/by-id/${encodeURIComponent(chartId)}?page=${page}&pageSize=${pageSize}`,
+    chartScoreSumsByHash: (hash: string, page = 0, pageSize = 30) =>
+      `${apiroot3}/maiscore/sum/chart/by-hash/${encodeURIComponent(hash)}?page=${page}&pageSize=${pageSize}`,
+    userScoreSum: (userId: string) => `${apiroot3}/maiscore/sum/user/by-id/${encodeURIComponent(userId)}`,
+    userScoreSumByUsername: (username: string) => `${apiroot3}/maiscore/sum/user/by-username/${encodeURIComponent(username)}`,
+    // 成绩总和榜；uploader 为空时为全站榜，否则只统计该上传者的谱面
     scoreSums: (uploader: string, page: number, pageSize: number) =>
       uploader
         ? `${apiroot3}/maiscore/sum/chart/by-uploader/${encodeURIComponent(uploader)}?page=${page}&pageSize=${pageSize}`
@@ -37,6 +48,7 @@ export const endpoints = {
     image: (imageKey: string) => `${apiroot3}/eventimage/${imageKey.split('/').map(encodeURIComponent).join('/')}`,
   },
   recommend: {
+    song: (hash: string, limit = 20) => `${apiroot3}/recommend/song?hash=${encodeURIComponent(hash)}&limit=${limit}`,
     feed: (page: number, pageSize: number) => `${apiroot3}/recommend/feed?page=${page}&pageSize=${pageSize}`,
     impressions: `${apiroot3}/recommend/impressions`,
   },
@@ -62,15 +74,25 @@ export const endpoints = {
     list: `${apiroot3}/account/favorite/collection/list`,
     diff: `${apiroot3}/account/favorite/collection/diff`,
   },
+  messages: {
+    list: (limit = 20, before?: string) =>
+      `${apiroot3}/messages?limit=${limit}${before ? `&before=${encodeURIComponent(before)}` : ''}`,
+    private: (recipientId: string) => `${apiroot3}/messages/private/${encodeURIComponent(recipientId)}`,
+    read: (messageId: string) => `${apiroot3}/messages/${encodeURIComponent(messageId)}/read`,
+  },
   // 管理后台，全部要求 administrator 组
   admin: {
+    broadcast: `${apiroot3}/admin/messages/broadcast`,
+    notification: (recipientId: string) => `${apiroot3}/admin/messages/notifications/${encodeURIComponent(recipientId)}`,
     groups: `${apiroot3}/admin/groups`,
     groupMembers: (group: string) => `${apiroot3}/admin/groups/${encodeURIComponent(group)}/members`,
     users: `${apiroot3}/admin/users`,
     user: (username: string) => `${apiroot3}/admin/users/${encodeURIComponent(username)}`,
+    userGroups: (username: string) => `${apiroot3}/admin/users/${encodeURIComponent(username)}/groups`,
     userGroup: (username: string, group: string) => `${apiroot3}/admin/users/${encodeURIComponent(username)}/groups/${encodeURIComponent(group)}`,
     userBan: (username: string) => `${apiroot3}/admin/users/${encodeURIComponent(username)}/ban`,
     eventApplications: `${apiroot3}/admin/event/applications`,
+    eventApplication: (id: string) => `${apiroot3}/admin/event/applications/${encodeURIComponent(id)}`,
     eventApplicationDecision: (id: string, decision: 'approve' | 'reject') => `${apiroot3}/admin/event/applications/${encodeURIComponent(id)}/${decision}`,
   },
   account: {
@@ -78,6 +100,7 @@ export const endpoints = {
     updateProfile: `${apiroot3}/account/profile`,
     // 当前会话，groups 是这个会话实际能用的用户组
     session: `${apiroot3}/account/session`,
+    sessions: `${apiroot3}/account/sessions`,
     login: `${apiroot3}/account/Login`,
     logout: `${apiroot3}/account/Logout`,
     register: `${apiroot3}/account/Register`,
@@ -107,6 +130,11 @@ export const endpoints = {
     hashStatus: (hash: string) => `${apiroot3}/maichart/hash-status?hash=${encodeURIComponent(hash)}`,
     delete: (chartId: string) => `${apiroot3}/maichart/delete?chartId=${chartId}`,
     summary: (id: string | number) => `${apiroot3}/maichart/${id}/summary`,
+    chartInfo: (id: string) => `${apiroot3}/maichart/${encodeURIComponent(id)}/info`,
+    changes: (from: string, to?: string) =>
+      `${apiroot3}/maichart/changes?from=${encodeURIComponent(from)}${to ? `&to=${encodeURIComponent(to)}` : ''}`,
+    // POST ChartScoreRequest，按谱面 hash 和难度序号提交的兼容接口。
+    submitScore: (id: string) => `${apiroot3}/maichart/${encodeURIComponent(id)}/score`,
     // POST，请求体为谱面 Id 数组；按请求顺序返回 { metadata, resources, levelHashes } 数组，不存在的谱面被略过
     info: `${apiroot3}/maichart/info`,
     radar: (id: string, chartLevel: number) => `${apiroot3}/maichart/${encodeURIComponent(id)}/radar?chartLevel=${chartLevel}`,

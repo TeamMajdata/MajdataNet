@@ -16,3 +16,15 @@ export * from './download';
 export * from './hooks';
 export * from './collection';
 export * from './admin';
+export * from './message';
+export * from './radar';
+
+export interface ServerInfo {
+  id: string;
+  name: string;
+}
+
+export interface ApiStatus {
+  code: number;
+  message: string;
+}

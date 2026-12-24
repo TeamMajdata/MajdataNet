@@ -3,18 +3,38 @@
  */
 
 import type { ComboState } from './enums';
-import type { UserBrief } from './user';
+import type { OnlineMaiChart } from './song';
+import type { UserBrief, UserInfo } from './user';
 
-// 成绩接口
+interface Accuracy {
+  dx: number;
+  classic: number;
+}
+
+/** 提交时只传成绩，userAgent 来自 HTTP 请求头。 */
+interface ScoreSubmission {
+  acc?: Partial<Accuracy>;
+  dxScore?: number;
+  comboState?: ComboState;
+}
+
+export interface LevelScoreRequest extends ScoreSubmission {
+  chartId: string;
+}
+
+export interface ChartScoreRequest extends ScoreSubmission {
+  hash: string;
+  chartLevel: number;
+}
+
+/** 单曲榜与难度榜共用的 ScoreSummary。 */
 export interface ChartScore {
-  player: {
-    id?: string;
-    username: string;
-    nickname?: string;
-    avatarId?: string;
-  };
+  player: UserInfo;
   acc: number;
   comboState: ComboState | number;
+  timestamp: string;
+  /** 最近一次刷新任意最佳值的客户端，旧版响应可能没有该字段。 */
+  userAgent?: string | null;
 }
 
 /** GET maiscore/leaderboard/chart/by-id/{chartId} 的响应 */
@@ -36,7 +56,7 @@ export interface LevelLeaderboardResponse {
 export interface ScoreData {
   username: string;
   userId: string;
-  acc: { dx: number; classic: number };
+  acc: Accuracy;
   /** 玩家资料；账号已删除时为 null，旧版后端不返回。 */
   player?: UserBrief | null;
 }
@@ -48,16 +68,18 @@ export interface RecentPlayedData {
   artist: string;
   uploader: string;
   designer: string;
-  level: string;
+  level: number;
   difficulty: string;
   acc: number;
   comboState: ComboState | number;
   timestamp?: string; // 最后游玩时间（可选）
+  /** 本次游玩的客户端，不一定是刷新最佳成绩的客户端。 */
+  userAgent?: string | null;
 }
 
-
+/** 个人成绩与 B50 的 OnlineMaiScore。 */
 export interface Score {
-  acc: { "dx": number, "classic": number };
+  acc: Accuracy;
   dxScore: number;
   comboState: ComboState | number;
   chartLevel: number;
@@ -67,24 +89,19 @@ export interface Score {
    * 迁移期间查不到谱面 metadata 的旧成绩没有这个字段（缺失或为 null），旧版后端也不返回。
    */
   levelHash?: string | null;
-  chartInfo: ChartInfo;
+  chartInfo: OnlineMaiChart;
   timestamp: string; // 最后游玩时间
+  /** 最近一次刷新任意最佳值的客户端，可能早于 timestamp。 */
+  userAgent?: string | null;
 }
 
-interface ChartInfo {
-  id: string;
-  title: string;
-  artist: string;
-  designer: string;
-  description: string;
-  levels: string[];
-  uploader: string;
-  timestamp: string;
-  hash: string;
-  tags: string[];
-  publicTags: string[];
-}
 export interface ScoreSumResponse {
   geneTime: string;
   players: ScoreData[];
+}
+
+export interface PlayHistoryHeatmap {
+  /** 全部历史游玩次数，daily 仅含查询窗口内有游玩的 UTC 日期。 */
+  total: number;
+  daily: { date: string; count: number }[];
 }

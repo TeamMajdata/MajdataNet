@@ -8,7 +8,7 @@ import type { UserGroup } from './user';
 /** 后端返回的全部用户组，按界面上的排列顺序；administrator 权限最大，放在最前。 */
 export const USER_GROUPS: readonly UserGroup[] = ['administrator', 'eventOrganizer'];
 
-/** 账号和它直接所属的用户组（OnlineUserGroups）。 */
+/** 账号所属的用户组（OnlineUserGroups）；管理员包含全部组。 */
 export interface UserGroupsInfo {
   id: string;
   username: string;

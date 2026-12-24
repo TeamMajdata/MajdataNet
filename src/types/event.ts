@@ -55,12 +55,12 @@ export interface EventWithTimeInfo extends Event {
 export type SeasonChart = string;
 
 export interface PlayHistoryRankingRequest {
-  /** 谱面 Id（MaiChart.Id），后端按 PlayHistory.ChartId 查询。 */
+  /** 谱面 Id（MaiChart.Id），后端按这些谱面对应的 level hash 查询。 */
   songIds: string[];
   startTime: string;
   endTime: string;
-  scoreType: 'best';
-  sortBy: 'Acc.DX';
+  scoreType?: 'best' | 'total';
+  sortBy?: 'Acc.DX' | 'Acc.Classic' | 'DXScore';
 }
 
 export interface PlayHistoryRankingEntry {

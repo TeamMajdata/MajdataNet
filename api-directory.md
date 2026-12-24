@@ -1,8 +1,32 @@
 # MajdataNet API 对齐记录
 
-本次前端以 `mmfcapi` 的 `origin/dev`（`aa8b3083e3d21feac125c861d644663947426d9a`）为准。
-后端当前本地检出的 `accounts` 仍是旧协议；核对使用的是 `origin/dev` 中的源码，未更改后端工作区。
-前端分支：`refactor/backend`。浏览器请求保留 `/api3` 代理前缀，以下路径为其后的后端路径。
+本次核对基于 `mmfcapi` 的 `dev`（`27f9a09e14410bc345234e2d440f036c211c5155`）。浏览器请求保留 `/api3` 代理前缀，以下路径为其后的后端路径。
+
+## 成绩与平台
+
+| 返回位置 | 前端类型 | `userAgent` 的来源 |
+| --- | --- | --- |
+| 单曲榜 `scores[][]`、难度榜 `scores[]` | `ChartScore` | 最近一次刷新任意最佳值的请求 |
+| `GET /api/account/scores`、个人 rating 的 `best[]` | `Score` | 与排行榜相同，可能早于 `timestamp` |
+| `GET /api/account/recent` | `RecentPlayedData` | 该次游玩的请求 |
+
+两条成绩提交路径都从 HTTP 请求头读取 `User-Agent`。请求体无需传入该字段。旧数据可为 `null`，旧版响应可能省略此字段。
+单曲排行榜根据每条成绩的 `userAgent` 标记移动端。Android 和 iOS 共用 [Lucide Tablet Smartphone](https://lucide.dev/icons/tablet-smartphone) 图标，悬停和读屏可区分平台。图标位于连击状态左侧，桌面和未知平台保留空位。许可见 [platform-icons.txt](public/platform-icons.txt)。
+
+## 补充端点
+
+以下路径在 `src/config/api.ts` 定义，供页面按需调用。
+
+| 操作 | 路径 | 请求或返回类型 |
+| --- | --- | --- |
+| 提交成绩 | POST `/api/maiscore/level/{levelHash}`、POST `/api/maichart/{chartId}/score` | 分别为 `LevelScoreRequest`、`ChartScoreRequest`，成功时响应体为空 |
+| 成绩汇总 | GET `/api/maiscore/sum/chart/by-id/{chartId}`、`by-hash/{hash}`；GET `/api/maiscore/sum/user/by-id/{userId}`、`by-username/{username}` | 谱面返回 `ScoreSumResponse`，玩家返回 `ScoreData` |
+| 游玩热力图 | GET `/api/maiscore/history/heatmap?userId=…&days=365` | `PlayHistoryHeatmap` |
+| 谱面与推荐 | GET `/api/maichart/{chartId}/info`、`/api/maichart/changes?from=…&to=…`、`/api/recommend/song?hash=…&limit=20` | 分别返回 `OnlineChartInfo`、`ChartChangesResponse`、`OnlineMaiChart[]` |
+| 消息 | GET `/api/messages?limit=20&before=…`、PUT `/api/messages/{messageId}/read` | 列表返回 `OnlineMessage[]`，已读回执无请求体，成功返回 204 |
+| 发送消息 | POST `/api/messages/private/{recipientId}`、`/api/admin/messages/broadcast`、`/api/admin/messages/notifications/{recipientId}` | `SendMessageRequest`，返回 `OnlineMessage` |
+| 管理查询 | GET `/api/admin/users/{username}/groups`、`/api/admin/event/applications/{applicationId}` | 分别返回 `UserGroupsInfo`、`EventApplication` |
+| 会话与服务器 | GET `/api/account/sessions`、`/api/info`、`/api/Ping` | 分别返回 `SessionInfo[]`、`ServerInfo`、`ApiStatus` |
 
 ## 共同作者与所有权
 
@@ -56,7 +80,7 @@
 | 列表计数 | GET `/api/maichart/{chartId}/interactsum` 返回 `{ chartId, plays, score, upvotes, downvotes, comments, myVote }`；列表一页用 POST `/api/maichart/interactsum`（请求体为 ID 数组）一次取回 |
 | 评论 | GET `/api/maichart/{chartId}/comments?sort=best\|top\|new\|old\|controversial&page=N` 分页读取线程；POST 同路径 JSON `{ body, parentId? }` 发表；GET/PATCH/DELETE `/api/comment/{id}` 读永久链接、编辑、删除（有回复变占位符，否则物理删除）；PUT `/api/comment/{id}/vote` 投票 |
 | 评论历史 | GET `/api/account/comments?username=...&sort=new\|top&page=N`，个人空间展示 |
-| 管理员 | 前端用 GET `/api/admin/groups` 是否返回 200 判断当前用户是否为管理员，管理员可移除任何评论 |
+| 管理员 | 前端读取 GET `/api/account/session` 的 `groups` 判断当前会话是否有管理员权限，管理员可移除任何评论 |
 | 单曲排行榜 | `player` 的昵称、头像信息用于显示，用户名用于个人空间链接 |
 
 已核对仍兼容的接口：谱面搜索/排序/详情及文件下载、上传及哈希检查、删除、标签更新、歌单创建/删除、收藏/取消收藏、最近游玩数据、机台扫码授权。列表排序新增 `hotp`（热门）与 `topp`（分数），`likep` 不再使用。歌单修改、曲目增删和季赛榜请求已按下文改为谱面 Id。

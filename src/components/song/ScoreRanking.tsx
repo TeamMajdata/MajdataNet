@@ -4,12 +4,26 @@ import useSWR from 'swr';
 import { endpoints } from '@/config/api';
 import { apiFetcher } from '@/utils/apiClient';
 import { getComboState } from '@/utils/comboUtils';
+import { getMobileScorePlatform } from '@/utils/scorePlatform';
 import SectionLoading from '@/components/ui/SectionLoading';
 import EmptyState from '@/components/ui/EmptyState';
 import { CARD_SURFACE_CLASS } from '@/components/ui/surface';
 import { RANK_BADGE_CLASS } from '@/components/score/rankBadge';
 import UserAvatar from '@/components/user/UserAvatar';
 import type { ChartLeaderboardResponse, ChartScore, ScoreListProps } from '@/types';
+
+/** Lucide 的新版图形，当前 react-icons 内置版本的手机更宽。https://lucide.dev/icons/tablet-smartphone */
+function TabletSmartphone({ platform }: { platform: string }) {
+  return (
+    <svg role="img" aria-label={platform} className="size-3" viewBox="0 0 24 24"
+      fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <title>{platform}</title>
+      <path d="M5 4a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2h-4.4" />
+      <path d="M7 18h.01" />
+      <rect x="3" y="8" width="8" height="14" rx="2" />
+    </svg>
+  );
+}
 
 /** 评级标签和达成率的颜色：AP 金色、FC 蓝色、其余中性，未通过（低于 80%）红色 */
 function resultStyle(score: ChartScore) {
@@ -22,21 +36,24 @@ function resultStyle(score: ChartScore) {
 
 function RankingRow({ score, rank }: { score: ChartScore; rank: number }) {
   const result = resultStyle(score);
+  const platform = getMobileScorePlatform(score.userAgent);
   return (
-    <li className="items-center gap-3 grid grid-cols-[2rem_minmax(0,1fr)_auto] hover:bg-white/[0.04] px-4 py-2.5 transition-colors">
+    <li className="grid grid-cols-[2rem_minmax(0,1fr)_1.125rem_3rem_5.5rem] items-center gap-1 sm:gap-3 hover:bg-white/[0.04] px-2 sm:px-4 py-2.5 transition-colors">
       {RANK_BADGE_CLASS[rank - 1] ? (
         <span className={`justify-self-start px-1.5 py-0.5 rounded font-bold text-[0.7rem] tabular-nums leading-none ${RANK_BADGE_CLASS[rank - 1]}`}>#{rank}</span>
       ) : (
         <span className="pl-0.5 font-semibold text-white/40 text-xs tabular-nums">#{rank}</span>
       )}
-      <Link to={'/space?id=' + encodeURIComponent(score.player.username)} className="group flex items-center gap-2.5 min-w-0 no-underline">
+      <Link to={'/space?id=' + encodeURIComponent(score.player.username)} className="group flex items-center gap-1.5 sm:gap-2.5 min-w-0 no-underline">
         <UserAvatar username={score.player.username} avatarId={score.player.avatarId} alt="" className="border border-white/15 rounded-full size-8 object-cover shrink-0" />
         <span className="font-medium text-white/90 group-hover:text-white text-sm truncate group-hover:underline underline-offset-2">{score.player.nickname || score.player.username}</span>
       </Link>
-      <span className="flex items-center gap-2.5">
-        <span className={`px-1.5 py-0.5 rounded font-semibold text-[0.7rem] leading-none ${result.badge}`}>{result.text}</span>
-        <strong className={`w-22 font-semibold text-sm text-right tabular-nums ${result.acc}`}>{score.acc.toFixed(4)}%</strong>
+      {/* 仅标记移动端，桌面和未知平台保留空列以对齐连击状态和达成率。 */}
+      <span className="justify-self-end text-white/80">
+        {platform && <TabletSmartphone platform={platform} />}
       </span>
+      <span className={`justify-self-center px-1.5 py-0.5 rounded font-semibold text-[0.7rem] leading-none ${result.badge}`}>{result.text}</span>
+      <strong className={`font-semibold text-sm text-right tabular-nums ${result.acc}`}>{score.acc.toFixed(4)}%</strong>
     </li>
   );
 }
