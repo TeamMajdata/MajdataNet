@@ -1,20 +1,27 @@
 import { useTranslation } from 'react-i18next';
 import SectionLoading from '@/components/ui/SectionLoading';
 import EmptyState from '@/components/ui/EmptyState';
-import { useMemo } from 'react';
+import { ReplayFilter, ScorePager } from '@/components/score/ScoreListControls';
+import { useScoreList } from '@/hooks/useScoreList';
+import { useMemo, useRef } from 'react';
 import useSWR from 'swr';
 import { endpoints } from '@/config/api';
-import { ScoreCard } from '@/components';
+import { ScoreCard } from '@/components/score/ScoreCard';
 import type { RecentPlayedWidgetProps, RecentPlayedData, Score } from '@/types';
 import { m } from 'framer-motion';
 import RecentActivityChart from '@/components/chart/RecentActivityChart';
 import { SONG_GRID_CLASS } from '@/components/song/songGrid';
+import { apiFetcher } from '@/utils/apiClient';
 import { parseRecentTime } from '@/utils/recentActivity';
 
-// ─── Fetcher ──────────────────────────────────────────────────────────────────
-
-const fetcher = async (...args: Parameters<typeof fetch>) =>
-  await fetch(...args).then(async (res) => res.json());
+async function fetchRecent(url: string) {
+  const data = await apiFetcher<RecentPlayedData[]>(url);
+  if (!Array.isArray(data) || data.some(play => typeof play?.chartId !== 'string'
+    || !Number.isFinite(play.acc) || !Number.isInteger(Number(play.level)) || play.level < 0 || play.level > 6)) {
+    throw new TypeError('Invalid recent plays');
+  }
+  return data;
+}
 
 // ─── Data conversion ─────────────────────────────────────────────────────────
 
@@ -61,13 +68,14 @@ function convertToScore(data: RecentPlayedData): Score {
  */
 export default function RecentPlayedWidget({ username, onDataLoaded, gridClassName }: RecentPlayedWidgetProps) {
   const { t } = useTranslation();
+  const list = useRef<HTMLDivElement>(null);
 
   const { data, error, isLoading } = useSWR<RecentPlayedData[]>(
     endpoints.account.recent(username),
-    fetcher,
+    fetchRecent,
     {
       onSuccess: (data) => {
-        onDataLoaded?.(!!data && data.length > 0);
+        onDataLoaded?.(data.length > 0);
       },
     }
   );
@@ -81,7 +89,7 @@ export default function RecentPlayedWidget({ username, onDataLoaded, gridClassNa
     });
   }, [data]);
 
-  const displayData = useMemo(() => sortedData.slice(0, 9), [sortedData]);
+  const { visible, replaysOnly, mixed, toggleReplays, pagination } = useScoreList('recent', sortedData, list);
 
   // ── Loading / Error / Empty ──────────────────────────────────────────────
 
@@ -103,12 +111,13 @@ export default function RecentPlayedWidget({ username, onDataLoaded, gridClassNa
 
   // ── Score cards ──────────────────────────────────────────────────────────
 
-  const scoreCards = displayData.map((recentData, index) => {
+  // 活跃度图始终统计全部游玩。先筛选再分页，只为当前页挂载成绩卡和请求排名。
+  const scoreCards = visible.map((recentData, index) => {
     const score = convertToScore(recentData);
 
     return (
       <m.div
-        key={`${recentData.chartId}-${recentData.timestamp || index}`}
+        key={recentData.id || `${recentData.chartId}-${recentData.timestamp || index}`}
         initial={{ opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
         transition={{ duration: 0.3 }}
@@ -116,6 +125,7 @@ export default function RecentPlayedWidget({ username, onDataLoaded, gridClassNa
       >
         <ScoreCard
           score={score}
+          recentPlay={recentData}
           showComboEffects={true}
           showRank={true}
           rankUsername={username}
@@ -127,8 +137,18 @@ export default function RecentPlayedWidget({ username, onDataLoaded, gridClassNa
   return (
     <>
       <RecentActivityChart records={sortedData} />
-      <div className={gridClassName ?? SONG_GRID_CLASS}>
-        {scoreCards}
+      <div ref={list} className="scroll-mt-20">
+        {(replaysOnly || mixed) && (
+          <div className="-mt-2 mb-3 flex justify-end">
+            <ReplayFilter checked={replaysOnly} onChange={toggleReplays} />
+          </div>
+        )}
+        {visible.length ? (
+          <div className={gridClassName ?? SONG_GRID_CLASS}>{scoreCards}</div>
+        ) : (
+          <EmptyState>{t('score/ScorePage.NoReplays')}</EmptyState>
+        )}
+        <ScorePager {...pagination} />
       </div>
     </>
   );

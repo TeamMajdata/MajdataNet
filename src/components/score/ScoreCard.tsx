@@ -6,14 +6,19 @@
 import { useMemo } from 'react';
 import useSWR from 'swr';
 import { Link } from 'react-router-dom';
-import { CoverPic, Levels, LazyLoad } from '@/components';
+import CoverPic from '@/components/ui/CoverPic';
+import LazyLoad from '@/components/ui/LazyLoad';
+import Levels from './Levels';
 import MarqueeText from '@/components/ui/MarqueeText';
-import { parseTmpRichText } from '@/utils/richTextUtils';
+import { parseTmpRichText, stripTmpTags } from '@/utils/richTextUtils';
+import ScoreLink from './ScoreLink';
 import { apiFetcher } from '@/utils/apiClient';
 import { endpoints } from '@/config/api';
-import { getComboState } from '@/utils';
-import { useUsername } from '@/hooks';
-import type { Score, ChartScore, ChartLeaderboardResponse, LevelLeaderboardResponse } from '@/types';
+import { getComboState } from '@/utils/comboUtils';
+import { useUsername } from '@/hooks/useUserContext';
+import { getLocale, useLanguage } from '@/i18n';
+import { parseRecentTime } from '@/utils/recentActivity';
+import type { Score, ChartScore, ChartLeaderboardResponse, LevelLeaderboardResponse, RecentPlayedData } from '@/types';
 
 type UserRank = { rank: number; total: number };
 
@@ -61,6 +66,8 @@ function findUserRank(
 
 export interface ScoreCardProps {
   score: Score;
+  /** 单次成绩和最佳成绩共用卡片，分开传递两类 ID。 */
+  recentPlay?: Pick<RecentPlayedData, 'id' | 'hasRecord'>;
   showComboEffects?: boolean;
   showRank?: boolean;
   rankUsername?: string;
@@ -71,11 +78,16 @@ export interface ScoreCardProps {
  */
 export function ScoreCard({
   score,
+  recentPlay,
   showComboEffects = false,
   showRank = false,
   rankUsername,
 }: ScoreCardProps) {
   const currentUsername = useUsername();
+  const locale = getLocale(useLanguage());
+  // 同曲同难度可能连续游玩多次，提供时间以便选择具体回放。
+  const playedAt = recentPlay ? parseRecentTime(score.timestamp) : null;
+  const playedTime = playedAt?.toLocaleString(locale);
   const targetUsername = rankUsername || currentUsername;
 
   // 成绩带有 level hash（来自 account/scores）时直接查该难度的榜；
@@ -135,9 +147,9 @@ export function ScoreCard({
   return (
     <LazyLoad height={144} offset={300}>
       <div
-        className={`marquee-host relative flex gap-3 ${comboGlowClass} ${comboCardClass} p-2.5 border rounded-2xl w-full h-36 overflow-hidden ring-1 ring-transparent hover:ring-white/30 transition-shadow duration-200`}
+        className={`@container marquee-host relative flex gap-3 ${comboGlowClass} ${comboCardClass} p-2.5 border rounded-2xl w-full h-36 overflow-hidden ring-1 ring-transparent hover:ring-white/30 transition-shadow duration-200`}
       >
-        <div className="relative h-full aspect-square shrink-0">
+        <div className="relative self-center h-full @max-[17.5rem]:h-28 aspect-square shrink-0">
           <CoverPic id={score.chartInfo.id} to={'/song?id=' + score.chartInfo.id} radiusClassName="rounded-lg" />
           {/* 榜单名次放在封面左上角，不和准确率挤在一行 */}
           {resolvedRank && (
@@ -148,6 +160,12 @@ export function ScoreCard({
               #{resolvedRank}
             </span>
           )}
+          <ScoreLink
+            id={recentPlay ? recentPlay.id : score.id}
+            action={!recentPlay ? 'history' : recentPlay.hasRecord === true ? 'replay' : 'details'}
+            subject={[stripTmpTags(score.chartInfo.title), playedTime].filter(Boolean).join(' · ')}
+            placement="cover"
+          />
         </div>
 
         {/* 文字部分与首页歌曲卡片一致：标题、曲师、上传者@谱师，悬停卡片时被截断的文字循环滚动 */}
@@ -176,11 +194,20 @@ export function ScoreCard({
             )}
           </div>
 
-          {/* 达成率单独一行放在底部 */}
-          <span className={`mt-auto font-semibold text-lg tabular-nums leading-tight whitespace-nowrap ${scoreTextClass || 'text-white'}`} title={`DX: ${score.acc.dx.toFixed(4)}`}>
-            {score.acc.dx.toFixed(4)}%
-          </span>
-
+          <div className="flex items-end justify-between gap-1 mt-auto tabular-nums">
+            <span
+              className={`font-semibold text-lg leading-tight whitespace-nowrap ${playedAt ? '@max-[18rem]:text-base @max-[16rem]:text-sm' : ''} ${scoreTextClass || 'text-white'}`}
+              title={`DX: ${score.acc.dx.toFixed(4)}`}
+            >
+              {score.acc.dx.toFixed(4)}%
+            </span>
+            {playedAt && (
+              <time dateTime={score.timestamp} title={playedTime} className="flex flex-col text-white/65 text-[0.65rem] leading-[1.15] text-right whitespace-nowrap">
+                <span>{playedAt.toLocaleDateString(locale, { month: '2-digit', day: '2-digit' })}</span>
+                <span>{playedAt.toLocaleTimeString(locale, { hourCycle: 'h23', hour: '2-digit', minute: '2-digit' })}</span>
+              </time>
+            )}
+          </div>
         </div>
       </div>
     </LazyLoad>

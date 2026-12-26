@@ -1,0 +1,257 @@
+import { expect, test, type Page } from '@playwright/test';
+import { chart, replay } from '../packages/majview/example/replay';
+import en from '../src/locales/en.json' with { type: 'json' };
+import zh from '../src/locales/zh.json' with { type: 'json' };
+
+const player = { id: 'b'.repeat(24), username: 'Aster', nickname: 'Aster', avatarId: 'default' };
+const levelHash = 'c'.repeat(64);
+const song = {
+  id: 'd8111111-9999-4444-8000-000000000001', title: 'Starlight', artist: 'Alice',
+  designer: 'Alice', uploader: 'Alice', levels: ['', '', '', '', '14', '', ''],
+  hash: 'current', tags: [], publicTags: [], timestamp: '2026-10-10T00:00:00Z',
+};
+// The same level was Expert on an older chart. Its Master is deliberately different.
+const original = {
+  ...song, id: 'd8111111-9999-4444-8000-000000000002', title: 'Starlight I',
+  hash: 'original', levels: ['', '', '', '12', '13', '', ''],
+};
+const first = {
+  id: '1'.repeat(24), playerId: player.id, chartId: song.id, levelHash,
+  acc: { dx: 72, classic: 73 }, dxScore: 20, comboState: 0, hasRecord: false,
+  timestamp: '2026-10-11T09:15:33Z', userAgent: null,
+};
+const recorded = {
+  ...first, id: '2'.repeat(24), chartId: original.id, hasRecord: true, timestamp: '2026-10-12T11:10:05Z',
+  acc: { dx: 84.49615384615385, classic: 84.61538461538461 }, dxScore: 28,
+};
+const latest = {
+  ...first, id: '3'.repeat(24), timestamp: '2026-10-13T10:40:35Z', userAgent: 'MajdataPlay iOS/2.1',
+  acc: { dx: 98.1234, classic: 98.4321 }, dxScore: 27, comboState: 2,
+};
+const best = {
+  id: '4'.repeat(24), playerId: player.id, chartId: song.id, levelHash,
+  acc: latest.acc, dxScore: recorded.dxScore, comboState: latest.comboState,
+  timestamp: latest.timestamp, userAgent: latest.userAgent,
+  modifications: [
+    { playRecordId: first.id, type: 31, hasRecord: false },
+    { playRecordId: recorded.id, type: 7, hasRecord: true },
+    { playRecordId: latest.id, type: 11, hasRecord: false },
+  ],
+};
+const personalBest = { ...best, hash: song.hash, chartInfo: song, chartLevel: 4 };
+const recordUrl = `/api3/api/maiscore/${recorded.id}/record`;
+
+function chartInfo(metadata: typeof song) {
+  const base = '/api3/api/maichart/' + metadata.id;
+  const resources = { maidata: { url: base + '/chart' }, track: { url: base + '/track' }, coverArt: { url: base + '/image' } };
+  const levelHashes = metadata === original
+    ? [null, null, null, levelHash, 'd'.repeat(64), null, null]
+    : [null, null, null, null, levelHash, null, null];
+  return { metadata, resources, levelHashes };
+}
+
+async function mockScores(page: Page, language: 'en' | 'zh') {
+  const requests: string[] = [];
+  page.on('request', request => {
+    const { pathname } = new URL(request.url());
+    if (pathname.endsWith('/record')) requests.push(pathname);
+  });
+  await page.addInitScript(lang => localStorage.setItem('languageChoice', lang), language);
+  await page.route('**/*', route => {
+    const { hostname, pathname, searchParams } = new URL(route.request().url());
+    if (hostname !== '127.0.0.1') return route.abort();
+    if (!pathname.startsWith('/api3/')) return route.continue();
+    if (pathname === recordUrl) return route.fulfill({ json: { playRecordId: recorded.id, records: replay } });
+    if (pathname.startsWith('/api3/api/maiscore/by-id/')) {
+      const score = [first, recorded, latest, best].find(item => item.id === pathname.split('/').pop());
+      return route.fulfill(score ? { json: score } : { status: 404 });
+    }
+    if (pathname.endsWith('/sum/user/by-id/' + player.id)) {
+      return route.fulfill({ json: { player, userId: player.id, username: player.username, acc: best.acc } });
+    }
+    if (pathname.includes('/leaderboard/chart/by-id/')) {
+      const entry = {
+        id: best.id, player, acc: best.acc.dx, comboState: best.comboState, modifications: best.modifications,
+        userAgent: best.userAgent, timestamp: best.timestamp,
+      };
+      return route.fulfill({ json: { hash: song.hash, scores: [[], [], [], [], [entry], [], [], []] } });
+    }
+    if (pathname.endsWith('/summary')) return route.fulfill({ json: song });
+    if (pathname.endsWith('/info')) return route.fulfill({ json: chartInfo(pathname.includes(original.id) ? original : song) });
+    if (pathname.endsWith('/chart')) {
+      const body = pathname.includes(original.id)
+        ? chart.replace('inote_1', 'inote_4') + '\n&inote_5=(120){4}1,2,'
+        : chart.replace('inote_1', 'inote_5');
+      return route.fulfill({ contentType: 'text/plain', body });
+    }
+    if (pathname.endsWith('/track')) return route.fulfill({ path: 'packages/majview/skin/clock.mp3' });
+    if (pathname.endsWith('/image') || pathname.includes('/avatar/')) return route.fulfill({ path: 'public/salt.webp' });
+    if (pathname.endsWith('/interactsum')) return route.fulfill({ json: { plays: 3, score: 1, comments: 0, myVote: 0 } });
+    if (pathname.endsWith('/comments')) return route.fulfill({ json: { items: [], total: 0, pageSize: 10 } });
+    if (pathname.endsWith('/account/profile')) return route.fulfill(searchParams.has('username')
+      ? { json: { ...player, joinDate: song.timestamp } } : { status: 401 });
+    if (pathname.endsWith('/account/recent')) {
+      const play = { ...original, ...recorded, level: 3, difficulty: '12', acc: recorded.acc.dx };
+      const newer = Array.from({ length: 9 }, (_, index) => ({
+        ...play, id: (10 + index).toString(16).padStart(24, '0'), hasRecord: false,
+        timestamp: new Date(Date.parse(play.timestamp) + (index + 1) * 60_000).toISOString(),
+      }));
+      return route.fulfill({ json: [...newer, play] });
+    }
+    if (pathname.includes('/rating/by-username/')) {
+      return route.fulfill({ json: { scoreCount: 1, chartCount: 1, charts: [song.id], featureOrder: [], feature: {}, best: [personalBest] } });
+    }
+    if (pathname.endsWith('/event') || pathname.endsWith('/list')) return route.fulfill({ json: [] });
+    return route.fulfill({ status: 404 });
+  });
+  return requests;
+}
+
+for (const size of ['desktop', 'mobile']) {
+  const language = size === 'desktop' ? 'en' : 'zh';
+  const dictionary = language === 'en' ? en : zh;
+  const labels = dictionary['score/ScorePage'];
+  const viewer = dictionary['song/MajView'];
+
+  test(`${size}: leaderboard → best history → individual replay uses the original level`, async ({ page }) => {
+    const records = await mockScores(page, language);
+    await page.goto(`/song?id=${song.id}&level=4&tab=scores`);
+    await page.locator('#song-panel-scores').getByRole('link', { name: labels.History }).click();
+    await expect(page).toHaveURL('/score?id=' + best.id);
+    await expect(page.locator('.score-metrics dd')).toHaveText(['98.1234%', '98.4321%', '28', 'FC+']);
+    const history = page.getByRole('region', { name: labels.HistoryRecords });
+    const rows = history.getByRole('listitem');
+    await expect(rows).toHaveCount(3);
+    await expect(rows.nth(0)).toContainText('98.1234%');
+    await expect(rows.nth(1)).toContainText('84.4962%');
+    await expect(rows.nth(2)).toContainText(labels.Initial);
+    const improved = rows.first().locator('dd').filter({ has: page.getByRole('img', { name: labels.Improved }) });
+    await expect(improved).toHaveText(['98.1234%', '98.4321%', 'FC+']);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(records).toEqual([]);
+
+    await rows.first().getByRole('link', { name: labels.Details }).click();
+    await expect(page).toHaveURL('/score?id=' + latest.id);
+    await expect(page.getByText(labels.NoRecord)).toBeVisible();
+    await expect(page.locator('.majview')).toHaveCount(0);
+    expect(records).toEqual([]);
+    await page.getByRole('button', { name: labels.BackToHistory }).click();
+    const filter = history.getByRole('button', { name: labels.ReplaysOnly });
+    await filter.click();
+    await expect(rows).toHaveCount(1);
+    await rows.getByRole('link', { name: labels.Replay }).click();
+    await expect(page).toHaveURL('/score?id=' + recorded.id);
+    const board = page.locator('.majview');
+    await expect(board.locator('.majview-board canvas')).toBeVisible();
+    await expect(board.locator('.majview-replay')).toHaveText(viewer.Replay);
+    await expect(board.locator('.majview-counter-top')).toContainText('0/12');
+    await expect(page.getByRole('link', { name: original.title })).toHaveAttribute('href', `/song?id=${original.id}&level=3`);
+    const play = board.getByRole('button', { name: viewer.Play, exact: true });
+    await play.click();
+    await expect(board.locator('.majview-counter-top')).toContainText(/DX Score[1-9]/);
+    await board.getByRole('button', { name: viewer.Pause, exact: true }).click();
+    await expect(play).toBeEnabled();
+    const sampling = page.getByRole('button', { name: labels.Sampling + ' ' + labels.ByEvent });
+    if (size === 'desktop') {
+      await sampling.press('Space');
+      await page.getByRole('menuitemradio', { name: '120 Hz' }).press('Space');
+      await expect(play).toBeEnabled();
+    } else {
+      await sampling.click();
+      await page.getByRole('menuitemradio', { name: '120 Hz' }).click();
+    }
+    await expect(page.getByRole('button', { name: labels.Sampling + ' 120 Hz' })).toBeVisible();
+    await expect(board.locator('.majview-counter-top')).toContainText(/DX Score[1-9]/);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(records).toEqual([recordUrl]);
+    await page.goBack();
+    await expect(filter).toHaveAttribute('aria-pressed', 'true');
+    await expect(rows).toHaveCount(1);
+    await expect(board).toHaveCount(0);
+  });
+
+  test(`${size}: Best 50 links to history and recent plays open a replay directly`, async ({ page }) => {
+    const records = await mockScores(page, language);
+    await page.goto('/space?id=' + player.username);
+    const overview = page.locator('#space-panel-overview');
+    await expect(overview.getByRole('link', { name: labels.History })).toHaveAttribute('href', '/score?id=' + best.id);
+    const recent = overview.locator('[aria-labelledby="space-recent-title"]');
+    await recent.getByRole('button', { name: labels.ReplaysOnly }).scrollIntoViewIfNeeded();
+    await expect(recent.getByRole('link', { name: labels.Details }).first()).toBeVisible();
+    await expect(recent.getByRole('link', { name: labels.Replay })).toHaveCount(0);
+    if (size === 'mobile') {
+      await recent.getByRole('button', { name: labels.ReplaysOnly }).click();
+    } else {
+      await recent.getByRole('button', { name: dictionary['shared/Pager'].Next }).click();
+    }
+    await expect(recent.getByRole('link', { name: labels.Replay })).toBeVisible();
+    await expect(recent.locator('time')).toHaveCount(1);
+    await expect(recent.locator('time')).toHaveAttribute('datetime', recorded.timestamp);
+    await recent.getByRole('link', { name: labels.Replay }).click();
+    await expect(page).toHaveURL('/score?id=' + recorded.id);
+    await expect(page.locator('.majview-replay')).toHaveText(viewer.Replay);
+    expect(records).toEqual([recordUrl]);
+    await page.goBack();
+    await expect(page).toHaveURL('/space?id=Aster&' + (size === 'mobile' ? 'recentReplays=1' : 'recentPage=2'));
+    await recent.getByRole('button', { name: labels.ReplaysOnly }).scrollIntoViewIfNeeded();
+    await expect(recent.getByRole('link', { name: labels.Replay })).toBeVisible();
+  });
+}
+
+test('desktop: personal scores use the best ID and leave the song link intact', async ({ page }) => {
+  const records = await mockScores(page, 'en');
+  await page.route('**/account/profile', route => route.fulfill({ json: player }));
+  const otherScores = Array.from({ length: 24 }, (_, index) => ({
+    ...personalBest, id: (100 + index).toString(16).padStart(24, '0'),
+    chartInfo: { ...song, title: 'Chart ' + index }, dxScore: 1000 + index,
+  }));
+  await page.route('**/account/scores', route => route.fulfill({ json: [personalBest, ...otherScores] }));
+  await page.route('**/leaderboard/chart/by-level/*', route => route.fulfill({ json: { levelHash, scores: [] } }));
+  await page.goto('/user/scores');
+  const scores = page.getByRole('main');
+  const labels = en['user/scores/ScoresPage'];
+  await scores.getByRole('button', { name: labels.SortBy + ' ' + labels.SortByTime }).click();
+  await scores.getByRole('menuitemradio', { name: labels.SortByDxScore }).click();
+  await scores.getByRole('button', { name: en['shared/Pager'].Next }).click();
+  await expect(page).toHaveURL('/user/scores?sort=dxScore&page=2');
+  await expect(scores.getByRole('link', { name: song.title, exact: true })).toHaveAttribute('href', '/song?id=' + song.id);
+  await scores.getByRole('link', { name: en['score/ScorePage'].History }).click();
+  await expect(page).toHaveURL('/score?id=' + best.id);
+  await expect(page.getByRole('region', { name: en['score/ScorePage'].HistoryRecords })).toBeVisible();
+  await page.getByRole('button', { name: en['score/ScorePage'].Back, exact: true }).click();
+  await expect(page).toHaveURL('/user/scores?sort=dxScore&page=2');
+  await expect(scores.getByRole('link', { name: song.title, exact: true })).toBeVisible();
+  expect(records).toEqual([]);
+});
+
+for (const [reason, response] of [
+  ['LevelMismatch', { json: { ...chartInfo(original), levelHashes: [null, null, null, 'e'.repeat(64), null, null, null] } }],
+  ['MissingMedia', { json: { ...chartInfo(original), resources: { ...chartInfo(original).resources, track: null } } }],
+  ['ChartUnavailable', { status: 404 }],
+] as const) {
+  test(`desktop: ${reason} keeps the score visible but never requests a replay`, async ({ page }) => {
+    const records = await mockScores(page, 'en');
+    await page.route(`**/maichart/${original.id}/info`, route => route.fulfill(response));
+    await page.goto('/score?id=' + recorded.id);
+    await expect(page.getByText(en['score/ScorePage'][reason])).toBeVisible();
+    await expect(page.locator('main')).toContainText('84.4962%');
+    await expect(page.locator('.majview')).toHaveCount(0);
+    expect(records).toEqual([]);
+  });
+}
+
+for (const [reason, response] of [
+  ['ReplayInvalid', { json: { playRecordId: first.id, records: replay } }],
+  ['ReplayMissing', { status: 404 }],
+] as const) {
+  test(`desktop: ${reason} never falls back to auto preview and allows retry`, async ({ page }) => {
+    const records = await mockScores(page, 'en');
+    await page.route(recordUrl, route => route.fulfill(response), { times: 1 });
+    await page.goto('/score?id=' + recorded.id);
+    await expect(page.getByText(en['score/ScorePage'][reason])).toBeVisible();
+    await expect(page.locator('.majview')).toHaveCount(0);
+    await page.getByRole('button', { name: en['score/ScorePage'].Retry }).click();
+    await expect(page.locator('.majview-replay')).toHaveText(en['song/MajView'].Replay);
+    expect(records).toEqual([recordUrl, recordUrl]);
+  });
+}

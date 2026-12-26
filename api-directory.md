@@ -4,6 +4,13 @@
 
 ## 成绩与平台
 
+成绩接口已按 `mmfcapi` 的 `301ad57` 更新，播放器子模块从 `065a2b6` 接入。部署时需保留 `/score` 的 SPA 回退和 `/api3` 反向代理，随构建发布完整的 `/majview/skin/`。
+
+- 单曲榜、难度榜、个人成绩和 Best 50 的 `id` 指向最佳成绩，最近游玩的 `id` 指向单次成绩。旧列表缺少 ID 时不显示入口。
+- `GET /api/maiscore/by-id/{scoreId}` 返回 `ScoreDetails`。最佳成绩带 `modifications`，单次成绩带顶层 `hasRecord`。最佳成绩的时间是最后一次游玩，各项最高值可能来自不同场次。单次详情使用该次游玩的时间、客户端和谱面。
+- `modifications` 按更新顺序排列，每项为 `{ playRecordId, type, hasRecord }`。按位判断 `type`，1 为 DX 达成率，2 为 Classic 达成率，4 为 DX 分数，8 为连击状态，16 为首次记录。迁移后可能没有首次标志或整个数组为空。历史列表按页查当前 6 条的单次详情，校验玩家和难度哈希，未选中回放时不下载输入。
+- `GET /api/maiscore/{scoreId}/record` 仅接受单次成绩 ID。MajView 使用 `/api3/api` 前缀，校验返回的 `playRecordId` 并解析 `records`。回放失败不会切换到自动演奏。
+
 | 返回位置 | 前端类型 | `userAgent` 的来源 |
 | --- | --- | --- |
 | 单曲榜 `scores[][]`、难度榜 `scores[]` | `ChartScore` | 最近一次刷新任意最佳值的请求 |
@@ -19,7 +26,7 @@
 
 | 操作 | 路径 | 请求或返回类型 |
 | --- | --- | --- |
-| 提交成绩 | POST `/api/maiscore/level/{levelHash}`、POST `/api/maichart/{chartId}/score` | 分别为 `LevelScoreRequest`、`ChartScoreRequest`，成功时响应体为空 |
+| 提交成绩 | POST `/api/maiscore/level/{levelHash}`、POST `/api/maichart/{chartId}/score` | 分别为 `LevelScoreRequest`、`ChartScoreRequest`，成功返回 `{ id, playRecordId }` |
 | 成绩汇总 | GET `/api/maiscore/sum/chart/by-id/{chartId}`、`by-hash/{hash}`；GET `/api/maiscore/sum/user/by-id/{userId}`、`by-username/{username}` | 谱面返回 `ScoreSumResponse`，玩家返回 `ScoreData` |
 | 游玩热力图 | GET `/api/maiscore/history/heatmap?userId=…&days=365` | `PlayHistoryHeatmap` |
 | 谱面与推荐 | GET `/api/maichart/{chartId}/info`、`/api/maichart/changes?from=…&to=…`、`/api/recommend/song?hash=…&limit=20` | 分别返回 `OnlineChartInfo`、`ChartChangesResponse`、`OnlineMaiChart[]` |
@@ -98,7 +105,7 @@
 | 歌单管理保存 | PUT `/api/collection/{id}/modify`（原为 POST），`items` 为谱面 Id 数组，整体替换并按请求顺序保存 | 原有曲目取 `songlist` 的 `items`，新增曲目取搜索结果的 `id`，不再为取 hash 请求 `summary` |
 | 歌单曲目展示 | GET `/api/collection/{id}/songlist` 的 `items` 为谱面 Id 数组（歌单顺序）；POST `/api/maichart/info`（请求体为 Id 数组）一次取回元信息，按 `items` 的顺序显示，空歌单不请求 | `songlist` 的 `items` |
 
-`hashlist`、`favorite/collection/list` 的响应不变；`songlist` 的 `items` 后来改为谱面 Id 数组（见上表）。谱面信息 `/api/maichart/{chartId}/info`、POST `/api/maichart/info` 新增的 `levelHashes` 前端暂未使用；歌单页只读 POST `/api/maichart/info` 的 `metadata`，其余页面读 `summary`。按谱面查成绩总和的 `/api/maiscore/sum/chart/by-id/{chartId}` 前端目前没有调用点。前端没有提交成绩的地方，`POST /api/maiscore/level/{levelHash}`（请求体须带 `chartId`）只供游戏客户端使用。
+`hashlist`、`favorite/collection/list` 的响应不变；`songlist` 的 `items` 后来改为谱面 Id 数组（见上表）。成绩页从 `GET /api/maichart/{chartId}/info` 的 `levelHashes` 查找游玩难度，歌单页读取批量 `POST /api/maichart/info` 的 `metadata`。按谱面查成绩总和的 `/api/maiscore/sum/chart/by-id/{chartId}` 前端目前没有调用点。前端没有提交成绩的地方，`POST /api/maiscore/level/{levelHash}`（请求体须带 `chartId`）只供游戏客户端使用。
 
 ## 需要后端修复的阻碍
 

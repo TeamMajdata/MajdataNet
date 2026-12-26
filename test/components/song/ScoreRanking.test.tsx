@@ -9,7 +9,11 @@ vi.mock('@/components/user/UserAvatar', () => ({ default: () => null }));
 
 it('only lists scores for the difficulty selected in the page header', async () => {
   const player = { username: 'chart fan', nickname: 'Chart Fan' };
-  const scores = [[], [], [
+  const id = 'a'.repeat(24);
+  const scores = [[], [
+    { id, player, acc: 101, comboState: 4, modifications: [], userAgent: 'MajdataPlay Android/2.1' },
+    { player: { username: 'legacy' }, acc: 95, comboState: 0 },
+  ], [
     { player, acc: 100, comboState: 2, userAgent: 'MajdataPlay Android/2.1' },
     { player: { username: 'mobile' }, acc: 98, comboState: 1, userAgent: 'MajdataPlay iOS/2.1' },
   ], [
@@ -40,6 +44,11 @@ it('only lists scores for the difficulty selected in the page header', async () 
     const shapes = icons.map(icon => Array.from(icon.querySelectorAll('rect, path'), node => node.outerHTML));
     expect(shapes[0].length).toBeGreaterThan(0);
     expect(shapes[0]).toEqual(shapes[1]);
+    await render(1);
+    expect(container.querySelectorAll('a[href^="/score"]')).toHaveLength(1);
+    expect(container.querySelector('a[title="最佳成绩历史"]')?.getAttribute('href')).toBe(`/score?id=${id}`);
+    expect(container.querySelector('a[href="/space?id=chart%20fan"]')).not.toBeNull();
+    expect(container.querySelector('svg[aria-label="Android"]')).not.toBeNull();
     await render(4);
     expect(container.querySelector('li')).toBeNull();
     expect(container.textContent).toContain('暂无成绩记录');

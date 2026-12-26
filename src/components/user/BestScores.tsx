@@ -5,6 +5,8 @@ import { getComboState } from '@/utils';
 import { CARD_SURFACE_CLASS } from '@/components/ui/surface';
 import EmptyState from '@/components/ui/EmptyState';
 import { LEVEL_BG_CLASS } from '@/components/score/levelColors';
+import ScoreLink from '@/components/score/ScoreLink';
+import { stripTmpTags } from '@/utils/richTextUtils';
 import type { Score } from '@/types';
 
 interface BestScoresProps {
@@ -41,11 +43,14 @@ export default function BestScores({ scores }: BestScoresProps) {
         const comboState = Number(score.comboState);
         const comboText = comboState > 0 ? getComboState(comboState) : '';
         return (
-          <li key={`${chart?.id ?? score.hash}-${score.chartLevel}-${index}`} className="min-w-0">
+          <li
+            key={score.id || `${chart?.id ?? score.hash}-${score.chartLevel}-${index}`}
+            className={`${CARD_SURFACE_CLASS} flex items-center pr-2 min-w-0 ring-1 ring-transparent hover:ring-white/30 transition-shadow duration-200`}
+          >
             <Link
               to={chart?.id ? `/song?id=${chart.id}` : '/song'}
               title={[chart?.title, chart?.artist].filter(Boolean).join(' - ')}
-              className={`${CARD_SURFACE_CLASS} flex items-center gap-3 p-2 pr-3 h-full min-w-0 text-inherit no-underline ring-1 ring-transparent hover:ring-white/30 transition-shadow duration-200`}
+              className="flex flex-1 items-center gap-2 p-2 rounded-xl h-full min-w-0 text-inherit no-underline"
             >
               <div className="relative shrink-0">
                 {chart?.id ? (
@@ -66,14 +71,14 @@ export default function BestScores({ scores }: BestScoresProps) {
               </div>
               <div className="flex-1 min-w-0">
                 <p className="m-0 font-medium text-white text-sm truncate">{chart?.title ?? ''}</p>
-                <div className="flex items-center gap-1.5 mt-1.5 min-w-0">
+                <div className="flex items-center gap-1 mt-1.5 min-w-0">
                   {difficulty && (
-                    <span className={`inline-flex justify-center items-center px-1.5 rounded-md min-w-6 h-5 font-bold text-[0.7rem] text-white leading-none shrink-0 ${LEVEL_BG_CLASS[score.chartLevel] ?? 'bg-white/15'}`}>
-                      {difficulty}
+                    <span title={difficulty} className={`inline-flex justify-center items-center px-1 rounded-md min-w-6 h-5 font-bold text-[0.7rem] text-white leading-none ${LEVEL_BG_CLASS[score.chartLevel] ?? 'bg-white/15'}`}>
+                      <span className="truncate">{difficulty}</span>
                     </span>
                   )}
                   {comboText && (
-                    <span className={`px-1.5 py-0.5 rounded font-bold text-[0.65rem] leading-none shrink-0 ${COMBO_BADGE_CLASS[comboText] ?? 'bg-white/15 text-white/85'}`}>
+                    <span className={`px-1 py-0.5 rounded font-bold text-[0.65rem] leading-none shrink-0 ${COMBO_BADGE_CLASS[comboText] ?? 'bg-white/15 text-white/85'}`}>
                       {comboText}
                     </span>
                   )}
@@ -83,6 +88,7 @@ export default function BestScores({ scores }: BestScoresProps) {
                 </div>
               </div>
             </Link>
+            <ScoreLink id={score.id} action="history" subject={stripTmpTags(chart?.title)} placement="best" />
           </li>
         );
       })}

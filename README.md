@@ -140,11 +140,19 @@ docs/
 
 ## 播放器开发
 
-`@majdata/majview` 由 pnpm workspace 链接到 `packages/majview`。站点的 `src/components/song/MajView.tsx` 注入翻译、倍速菜单和日志。歌曲页和编辑器共用此入口。Vite 开发服务器和生产包继续提供 `/majview/skin/`，资源来自子模块，无需手工复制。
+`@majdata/majview` 由 pnpm workspace 链接到 `packages/majview`。站点的 `src/components/song/MajView.tsx` 注入翻译、倍速菜单和日志。歌曲页、成绩回放和编辑器共用此入口。Vite 开发服务器和生产包继续提供 `/majview/skin/`，资源来自子模块，无需手工复制。
 
 1. 在播放器仓库的分支上修改源码，运行 `pnpm test` 和 `pnpm build` 后先提交并推送播放器。子模块通常处于 detached HEAD，直接在其中开发前先创建分支。
 2. 在 MajdataNet 检出需要的版本，运行 `git -C packages/majview fetch origin` 和 `git -C packages/majview checkout <提交或标签>`。依赖变化时运行 `pnpm install` 更新根锁文件。
-3. 运行 `pnpm lint`、`pnpm i18n:check`、`pnpm test`、`pnpm build`。播放器回归可使用 `pnpm test:e2e majview.spec.ts editor-audio-first.spec.ts`。将子模块指针及必要的锁文件和宿主调整一起提交。部署固定到父仓库记录的提交。
+3. 运行 `pnpm lint`、`pnpm i18n:check`、`pnpm test`、`pnpm build`。播放器回归可使用 `pnpm test:e2e majview.spec.ts score-history.spec.ts editor-audio-first.spec.ts`。将子模块指针及必要的锁文件和宿主调整一起提交。部署固定到父仓库记录的提交。
+
+## 最佳成绩历史与回放
+
+单曲排行榜、个人成绩和个人空间的 Best 50 提供历史入口。每条刷新记录都展示该局的实际成绩，箭头标出刷新的指标。可以筛选有回放的场次。个人空间的最近游玩每页展示 9 局，可从最近 30 天内的游玩记录直接查看单次成绩和回放，包括没有刷新最佳的游玩。
+
+`/score?id=<成绩 ID>` 支持匿名访问和分享。最佳成绩按更新顺序倒序分页，可用 `replays=1` 只看有回放的记录，`page` 从 1 开始。单次成绩按该局的 `levelHash` 匹配原谱面难度，只有已上传输入且能匹配时才加载播放器。回放默认按输入时间判定，已知游戏更新频率时可切换采样率。原机的时序、校准和镜像设置没有随输入上传，重算结果可能与提交的成绩不同。
+
+使用 `pnpm test:e2e score-history.spec.ts` 可离线验证各入口和播放行为。测试使用子模块的合成输入、本地短音效和真实的 MajView 播放器。接口细节见 [成绩与平台](api-directory.md#成绩与平台)。
 
 ## 谱面解析
 
@@ -159,6 +167,8 @@ docs/
 - `/register` - 注册页
 - `/editor` - 谱面编辑页
 - `/song` - 谱面详情页
+- `/score?id=…` - 最佳成绩历史或单次成绩与回放
+- `/user/scores` - 个人成绩
 - `/events` - 活动列表页
 - `/eventTag` - 活动标签页
 - `/ranking` - 谱面排行榜

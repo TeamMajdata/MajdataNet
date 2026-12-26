@@ -1,5 +1,10 @@
 import { useSyncExternalStore } from 'react';
 
+/** 页面和页脚的召唤入口共用此判断，避免立绘遮住编辑器或回放控件。 */
+export function supportsMascot(pathname: string) {
+  return pathname !== '/editor' && pathname !== '/score';
+}
+
 export const MASCOT_STORAGE_KEY = 'majdatanet.live2d-mascot.v1';
 export const MASCOT_SIZE = { width: 220, height: 300 };
 export const VIEWPORT_MARGIN = 12;

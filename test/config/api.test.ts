@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { endpoints } from '@/config/api';
 
 describe('endpoints.maiscore', () => {
+  it('escapes the best score or individual play ID as one path segment', () => {
+    expect(endpoints.maiscore.byId('a/b c?d')).toBe('/api3/api/maiscore/by-id/a%2Fb%20c%3Fd');
+  });
+
   it('builds the chart leaderboard by chart id', () => {
     expect(endpoints.maiscore.chartLeaderboard('3f2504e0-4f89-11d3-9a0c-0305e82c3301'))
       .toBe('/api3/api/maiscore/leaderboard/chart/by-id/3f2504e0-4f89-11d3-9a0c-0305e82c3301');
