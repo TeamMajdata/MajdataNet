@@ -22,7 +22,7 @@ const COLUMNS = [
 
 function HistoryRow({ score, change }: { score: BestScoreDetails; change: ScoreModification }) {
   const { t } = useTranslation();
-  const { data, isLoading, isValidating, mutate } = useScoreDetails(change.playRecordId);
+  const { data, isLoading, isValidating, mutate } = useScoreDetails(change.play_record_id);
 
   if (isLoading && !data) {
     return (
@@ -85,7 +85,7 @@ function HistoryRow({ score, change }: { score: BestScoreDetails; change: ScoreM
           );
         })}
       </dl>
-      <Link to={`/score?id=${change.playRecordId}`} state={{ fromHistory: score.id }}
+      <Link to={`/score?id=${change.play_record_id}`} state={{ fromHistory: score.id }}
         aria-label={action} aria-describedby={`play-time-${data.id}`} title={action}
         className={`inline-flex items-center justify-center gap-1.5 h-9 px-3 md:px-1.5 rounded-lg text-xs font-medium whitespace-nowrap border transition-colors ${replay
           ? 'bg-blue-400/10 border-blue-400/25 text-blue-200 hover:bg-blue-400/20'
@@ -133,7 +133,7 @@ export default function ScoreHistory({ score }: { score: BestScoreDetails }) {
             </div>
           </div>
           <ol className="list-none divide-y divide-white/[0.08]">
-            {visible.map(change => <HistoryRow key={change.playRecordId} score={score} change={change} />)}
+            {visible.map(change => <HistoryRow key={change.play_record_id} score={score} change={change} />)}
           </ol>
         </div>
       ) : (

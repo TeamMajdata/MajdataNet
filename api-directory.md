@@ -4,12 +4,12 @@
 
 ## 成绩与平台
 
-成绩接口已按 `mmfcapi` 的 `301ad57` 更新，播放器子模块从 `065a2b6` 接入。部署时需保留 `/score` 的 SPA 回退和 `/api3` 反向代理，随构建发布完整的 `/majview/skin/`。
+成绩接口已按 `mmfcapi` 的 `ee57bd1` 更新，播放器子模块使用 `5397a4b`。部署时需保留 `/score` 的 SPA 回退和 `/api3` 反向代理，随构建发布完整的 `/majview/skin/`。
 
 - 单曲榜、难度榜、个人成绩和 Best 50 的 `id` 指向最佳成绩，最近游玩的 `id` 指向单次成绩。旧列表缺少 ID 时不显示入口。
 - `GET /api/maiscore/by-id/{scoreId}` 返回 `ScoreDetails`。最佳成绩带 `modifications`，单次成绩带顶层 `hasRecord`。最佳成绩的时间是最后一次游玩，各项最高值可能来自不同场次。单次详情使用该次游玩的时间、客户端和谱面。
-- `modifications` 按更新顺序排列，每项为 `{ playRecordId, type, hasRecord }`。按位判断 `type`，1 为 DX 达成率，2 为 Classic 达成率，4 为 DX 分数，8 为连击状态，16 为首次记录。迁移后可能没有首次标志或整个数组为空。历史列表按页查当前 6 条的单次详情，校验玩家和难度哈希，未选中回放时不下载输入。
-- `GET /api/maiscore/{scoreId}/record` 仅接受单次成绩 ID。MajView 使用 `/api3/api` 前缀，校验返回的 `playRecordId` 并解析 `records`。回放失败不会切换到自动演奏。
+- `modifications` 按更新顺序排列，每项为 `{ play_record_id, type, hasRecord }`。按位判断 `type`，1 为 DX 达成率，2 为 Classic 达成率，4 为 DX 分数，8 为连击状态，16 为首次记录。迁移后可能没有首次标志或整个数组为空。历史列表按页查当前 6 条的单次详情，校验玩家和难度哈希，未选中回放时不下载输入。
+- `GET /api/maiscore/{scoreId}/record` 仅接受单次成绩 ID。MajView 使用 `/api3/api` 前缀，校验返回的 `play_record_id` 并解析 `records`。回放失败不会切换到自动演奏。
 
 | 返回位置 | 前端类型 | `userAgent` 的来源 |
 | --- | --- | --- |
@@ -26,7 +26,7 @@
 
 | 操作 | 路径 | 请求或返回类型 |
 | --- | --- | --- |
-| 提交成绩 | POST `/api/maiscore/level/{levelHash}`、POST `/api/maichart/{chartId}/score` | 分别为 `LevelScoreRequest`、`ChartScoreRequest`，成功返回 `{ id, playRecordId }` |
+| 提交成绩 | POST `/api/maiscore/level/{levelHash}`、POST `/api/maichart/{chartId}/score` | 按难度哈希提交 `LevelScoreRequest` 返回 `LevelScoreResponse`（`{ id, play_record_id }`），按谱面提交 `ChartScoreRequest` 成功时响应体为空 |
 | 成绩汇总 | GET `/api/maiscore/sum/chart/by-id/{chartId}`、`by-hash/{hash}`；GET `/api/maiscore/sum/user/by-id/{userId}`、`by-username/{username}` | 谱面返回 `ScoreSumResponse`，玩家返回 `ScoreData` |
 | 游玩热力图 | GET `/api/maiscore/history/heatmap?userId=…&days=365` | `PlayHistoryHeatmap` |
 | 谱面与推荐 | GET `/api/maichart/{chartId}/info`、`/api/maichart/changes?from=…&to=…`、`/api/recommend/song?hash=…&limit=20` | 分别返回 `OnlineChartInfo`、`ChartChangesResponse`、`OnlineMaiChart[]` |

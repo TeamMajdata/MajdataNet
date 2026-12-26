@@ -16,7 +16,7 @@ function rating() {
     charts: ['chart-a'],
     best: [{
       id: 'a'.repeat(24),
-      modifications: [{ playRecordId: 'b'.repeat(24), type: 31, hasRecord: true }],
+      modifications: [{ play_record_id: 'b'.repeat(24), type: 31, hasRecord: true }],
       acc: { dx: 100.5123, classic: 99.1 },
       dxScore: 1200,
       comboState: 2,

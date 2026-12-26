@@ -20,7 +20,7 @@ function isScoreDetails(value: unknown, scoreId: string): value is ScoreDetails 
   // 空数组也是最佳成绩。只有单次成绩具有顶层 hasRecord。
   if (score.modifications === undefined) return typeof score.hasRecord === 'boolean';
   return score.hasRecord === undefined && Array.isArray(score.modifications)
-    && score.modifications.every(entry => isScoreId(entry?.playRecordId)
+    && score.modifications.every(entry => isScoreId(entry?.play_record_id)
       && Number.isInteger(entry.type) && typeof entry.hasRecord === 'boolean');
 }
 

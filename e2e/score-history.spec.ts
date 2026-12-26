@@ -33,9 +33,9 @@ const best = {
   acc: latest.acc, dxScore: recorded.dxScore, comboState: latest.comboState,
   timestamp: latest.timestamp, userAgent: latest.userAgent,
   modifications: [
-    { playRecordId: first.id, type: 31, hasRecord: false },
-    { playRecordId: recorded.id, type: 7, hasRecord: true },
-    { playRecordId: latest.id, type: 11, hasRecord: false },
+    { play_record_id: first.id, type: 31, hasRecord: false },
+    { play_record_id: recorded.id, type: 7, hasRecord: true },
+    { play_record_id: latest.id, type: 11, hasRecord: false },
   ],
 };
 const personalBest = { ...best, hash: song.hash, chartInfo: song, chartLevel: 4 };
@@ -61,7 +61,7 @@ async function mockScores(page: Page, language: 'en' | 'zh') {
     const { hostname, pathname, searchParams } = new URL(route.request().url());
     if (hostname !== '127.0.0.1') return route.abort();
     if (!pathname.startsWith('/api3/')) return route.continue();
-    if (pathname === recordUrl) return route.fulfill({ json: { playRecordId: recorded.id, records: replay } });
+    if (pathname === recordUrl) return route.fulfill({ json: { play_record_id: recorded.id, records: replay } });
     if (pathname.startsWith('/api3/api/maiscore/by-id/')) {
       const score = [first, recorded, latest, best].find(item => item.id === pathname.split('/').pop());
       return route.fulfill(score ? { json: score } : { status: 404 });
@@ -241,7 +241,7 @@ for (const [reason, response] of [
 }
 
 for (const [reason, response] of [
-  ['ReplayInvalid', { json: { playRecordId: first.id, records: replay } }],
+  ['ReplayInvalid', { json: { play_record_id: first.id, records: replay } }],
   ['ReplayMissing', { status: 404 }],
 ] as const) {
   test(`desktop: ${reason} never falls back to auto preview and allows retry`, async ({ page }) => {

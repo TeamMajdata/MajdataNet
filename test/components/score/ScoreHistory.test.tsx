@@ -13,7 +13,7 @@ const base = {
   acc: { dx: 100.5, classic: 101.2 }, dxScore: 2100, comboState: 3,
 };
 const change = (n: number, type: number, hasRecord = true): ScoreModification => ({
-  playRecordId: n.toString(16).padStart(24, '0'), type, hasRecord,
+  play_record_id: n.toString(16).padStart(24, '0'), type, hasRecord,
 });
 const play = (id: string): PlayScoreDetails => ({
   ...base, id, hasRecord: true, chartId: '3f2504e0-4f89-11d3-9a0c-0305e82c3302',
@@ -64,7 +64,7 @@ const click = (selector: string) => act(async () => container.querySelector<HTML
 it('shows the actual plays in reverse update order, highlighting only the flagged metrics', async () => {
   const changes = [change(1, 10), change(2, 31), change(3, 5, false)];
   await render(changes);
-  expect(hrefs()).toEqual([3, 2, 1].map(n => `/score?id=${change(n, 0).playRecordId}`));
+  expect(hrefs()).toEqual([3, 2, 1].map(n => `/score?id=${change(n, 0).play_record_id}`));
   expect(changes[0].type).toBe(10);
   const [last, initial, first] = rows();
   expect(last.querySelector('time')?.dateTime).toBe(play('1').timestamp);
@@ -77,20 +77,20 @@ it('shows the actual plays in reverse update order, highlighting only the flagge
   expect(last.querySelector('a')?.getAttribute('aria-label')).toBe(i18n.t('score/ScorePage.Details'));
   expect(initial.querySelector('a')?.getAttribute('aria-label')).toBe(i18n.t('score/ScorePage.Replay'));
   await click('li:nth-child(2) a');
-  expect(location()).toEqual({ search: `?id=${changes[1].playRecordId}`, state: { fromHistory: base.id } });
+  expect(location()).toEqual({ search: `?id=${changes[1].play_record_id}`, state: { fromHistory: base.id } });
 });
 
 it('fetches only the visible page, resets pagination on filtering and keeps navigation state', async () => {
   const changes = Array.from({ length: 14 }, (_, n) => change(n, 1, n % 3 === 0));
   await render(changes);
   expect(fetchMock).toHaveBeenCalledTimes(6);
-  expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(changes.slice(-6).reverse().map(c => `/api3/api/maiscore/by-id/${c.playRecordId}`));
+  expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(changes.slice(-6).reverse().map(c => `/api3/api/maiscore/by-id/${c.play_record_id}`));
   await click('nav [aria-label="下一页"]');
   expect(location().search).toContain('&page=2');
-  expect(hrefs()[0]).toBe(`/score?id=${changes[7].playRecordId}`);
+  expect(hrefs()[0]).toBe(`/score?id=${changes[7].play_record_id}`);
   await click('button[aria-pressed]');
   expect(location()).toEqual({ search: `?id=${base.id}&replays=1`, state: { fromScoreList: true } });
-  expect(hrefs()).toEqual(changes.filter(c => c.hasRecord).reverse().map(c => `/score?id=${c.playRecordId}`));
+  expect(hrefs()).toEqual(changes.filter(c => c.hasRecord).reverse().map(c => `/score?id=${c.play_record_id}`));
   expect(container.querySelector('nav')).toBeNull();
 });
 
@@ -116,27 +116,27 @@ it('keeps completed plays usable while another is loading, and ignores its late 
   fetchMock.mockReturnValueOnce(new Promise<Response>(done => { resolve = done; }));
   await render([ready, pending]);
   expect(rows()[0].getAttribute('aria-busy')).toBe('true');
-  expect(hrefs()).toEqual([`/score?id=${ready.playRecordId}`]);
+  expect(hrefs()).toEqual([`/score?id=${ready.play_record_id}`]);
   await click('button[aria-pressed]');
-  await act(async () => resolve(Response.json(play(pending.playRecordId))));
+  await act(async () => resolve(Response.json(play(pending.play_record_id))));
   expect(rows()).toHaveLength(1);
-  expect(hrefs()).toEqual([`/score?id=${ready.playRecordId}`]);
+  expect(hrefs()).toEqual([`/score?id=${ready.play_record_id}`]);
 });
 
 it('isolates missing, mismatched and non-play scores, retrying only the selected row', async () => {
   const changes = [1, 2, 3, 4, 5].map(n => change(n, 5));
   fetchMock
     .mockResolvedValueOnce(new Response(null, { status: 404 }))
-    .mockResolvedValueOnce(Response.json({ ...play(changes[3].playRecordId), playerId: 'f'.repeat(24) }))
-    .mockResolvedValueOnce(Response.json({ ...play(changes[2].playRecordId), levelHash: '0'.repeat(64) }))
-    .mockResolvedValueOnce(Response.json({ ...base, id: changes[1].playRecordId, modifications: [] }))
-    .mockResolvedValueOnce(Response.json({ ...play(changes[0].playRecordId), hasRecord: false }));
+    .mockResolvedValueOnce(Response.json({ ...play(changes[3].play_record_id), playerId: 'f'.repeat(24) }))
+    .mockResolvedValueOnce(Response.json({ ...play(changes[2].play_record_id), levelHash: '0'.repeat(64) }))
+    .mockResolvedValueOnce(Response.json({ ...base, id: changes[1].play_record_id, modifications: [] }))
+    .mockResolvedValueOnce(Response.json({ ...play(changes[0].play_record_id), hasRecord: false }));
   await render(changes);
   expect(container.querySelectorAll('li button')).toHaveLength(4);
-  expect(hrefs()).toEqual([`/score?id=${changes[0].playRecordId}`]);
+  expect(hrefs()).toEqual([`/score?id=${changes[0].play_record_id}`]);
   expect(container.querySelector('li a')?.getAttribute('aria-label')).toBe(i18n.t('score/ScorePage.Details'));
   await click('li button');
   expect(fetchMock).toHaveBeenCalledTimes(6);
-  expect(hrefs()[0]).toBe(`/score?id=${changes[4].playRecordId}`);
+  expect(hrefs()[0]).toBe(`/score?id=${changes[4].play_record_id}`);
   expect(container.querySelectorAll('li button')).toHaveLength(3);
 });

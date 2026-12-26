@@ -46,7 +46,7 @@ describe('resolveScoreChart', () => {
   it('never builds a replay from an aggregate ID or a play without input', () => {
     const best: ScoreDetails = {
       ...play, id: '3'.repeat(24), hasRecord: undefined,
-      modifications: [{ playRecordId: play.id, type: 31, hasRecord: true }],
+      modifications: [{ play_record_id: play.id, type: 31, hasRecord: true }],
     };
     expect(resolveScoreChart(best, info).replay).toBeNull();
     expect(resolveScoreChart({ ...play, hasRecord: false }, info).replay).toBeNull();

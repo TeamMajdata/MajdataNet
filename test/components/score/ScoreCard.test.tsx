@@ -50,7 +50,7 @@ const rankBadge = () => container.querySelector('span[title^="#"]');
 describe('score entry points', () => {
   it('links personal scores to their best history, even if the first modification has a replay', async () => {
     const id = 'a'.repeat(24);
-    const modifications = [{ playRecordId: 'b'.repeat(24), type: 31, hasRecord: true }];
+    const modifications = [{ play_record_id: 'b'.repeat(24), type: 31, hasRecord: true }];
     await render(<ScoreCard score={{ ...makeScore(), id, modifications }} />);
     const history = container.querySelector('a[title="最佳成绩历史"]');
     expect(history?.getAttribute('href')).toBe(`/score?id=${id}`);

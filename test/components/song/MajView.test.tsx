@@ -38,7 +38,7 @@ afterEach(async () => {
 
 it('loads a single play through the site proxy only when replay is selected', async () => {
   const records = [{ version: 1, inputId: 128, state: 1, timestampMs: 0 }];
-  const request = vi.fn().mockResolvedValue(Response.json({ playRecordId, records }));
+  const request = vi.fn().mockResolvedValue(Response.json({ play_record_id: playRecordId, records }));
   vi.stubGlobal('fetch', request);
   await act(async () => root.render(<MajView {...chart} />));
   expect(request).not.toHaveBeenCalled();

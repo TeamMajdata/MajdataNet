@@ -15,7 +15,7 @@ const details = {
   timestamp: '2026-01-01T12:34:56Z',
   userAgent: null,
 };
-const modification = { playRecordId: playId, type: 31, hasRecord: true };
+const modification = { play_record_id: playId, type: 31, hasRecord: true };
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -23,7 +23,7 @@ describe('fetchScoreDetails', () => {
   it('reads the ordered modifications without downloading any replays', async () => {
     const best: ScoreDetails = {
       ...details,
-      modifications: [modification, { playRecordId: 'f'.repeat(24), type: 5, hasRecord: false }],
+      modifications: [modification, { play_record_id: 'f'.repeat(24), type: 5, hasRecord: false }],
     };
     const fetch = vi.fn().mockResolvedValue(Response.json(best));
     vi.stubGlobal('fetch', fetch);
@@ -64,7 +64,8 @@ describe('fetchScoreDetails', () => {
     ['missing score kind', details],
     ['ambiguous score kind', { ...details, modifications: [], hasRecord: true }],
     ['invalid replay flag', { ...details, hasRecord: 'false' }],
-    ['unusable history', { ...details, modifications: [{ ...modification, playRecordId: null }] }],
+    ['missing source play ID', { ...details, modifications: [{ type: 1, hasRecord: true }] }],
+    ['unusable history', { ...details, modifications: [{ ...modification, play_record_id: null }] }],
     ['missing metrics', { ...details, acc: {}, hasRecord: false }],
   ])('rejects a successful response containing %s', async (_, payload) => {
     const response = typeof payload === 'string' ? new Response(payload) : Response.json(payload);

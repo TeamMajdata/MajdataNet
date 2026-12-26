@@ -22,6 +22,12 @@ export interface LevelScoreRequest extends ScoreSubmission {
   chartId: string;
 }
 
+/** POST maiscore/level/{levelHash} 返回最佳成绩和本次游玩的 ID。 */
+export interface LevelScoreResponse {
+  id: string;
+  play_record_id: string;
+}
+
 export interface ChartScoreRequest extends ScoreSubmission {
   hash: string;
   chartLevel: number;
@@ -38,7 +44,7 @@ export const ScoreModificationType = {
 
 export interface ScoreModification {
   /** 这一次游玩的成绩 ID，同时用于查询单次成绩和回放。 */
-  playRecordId: string;
+  play_record_id: string;
   type: number;
   hasRecord: boolean;
 }

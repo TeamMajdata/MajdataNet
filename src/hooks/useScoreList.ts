@@ -19,7 +19,7 @@ export function useScoreList<T extends ScoreModification | RecentPlayedData>(
   const { size, pageKey, filterKey } = LISTS[kind];
   const replaysOnly = params.get(filterKey) === '1';
   const replays = useMemo(() => records.filter(item =>
-    item.hasRecord === true && isScoreId('playRecordId' in item ? item.playRecordId : item.id)
+    item.hasRecord === true && isScoreId('play_record_id' in item ? item.play_record_id : item.id)
   ), [records]);
   const filtered = replaysOnly ? replays : records;
   const totalPages = Math.ceil(filtered.length / size);
