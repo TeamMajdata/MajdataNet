@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import SectionLoading from '@/components/ui/SectionLoading';
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useLayoutEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import useSWR from 'swr';
 import { apiFetcher } from '@/utils/apiClient';
@@ -75,6 +75,9 @@ const toFilterKey = (comboState: number): ComboStateFilter | null => {
 export default function UserScoresPage() {
   const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
+  // 路由切换完成前仍可翻页。连续操作沿用最近一次选择，避免旧渲染覆盖新排序。
+  const latestParams = useRef(params);
+  useLayoutEffect(() => { latestParams.current = params; }, [params]);
   const sortBy = sortOptions.find(option => option === params.get('sort')) ?? 'timestamp';
   const requestedPage = Number(params.get('page'));
   const [comboFilter, setComboFilter] = useState<ComboStateFilter[]>(loadComboFilter);
@@ -155,12 +158,13 @@ export default function UserScoresPage() {
   }, [sortedData, currentPage]);
 
   // 进入历史后返回仍停留在原来的排序和页码，不为每次翻页新增浏览器历史。
-  function select(page: number, sort: SortOption = sortBy) {
-    const next = new URLSearchParams(params);
+  function select(page: number, sort?: SortOption) {
+    const next = new URLSearchParams(latestParams.current);
     if (sort === 'timestamp') next.delete('sort');
-    else next.set('sort', sort);
+    else if (sort) next.set('sort', sort);
     if (page <= 1) next.delete('page');
     else next.set('page', String(page));
+    latestParams.current = next;
     setParams(next, { replace: true });
   }
 
