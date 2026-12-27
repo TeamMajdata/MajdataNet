@@ -9,24 +9,19 @@ import type { TranslationKey } from '@/i18n';
 
 // 历史和无回放的成绩不需要加载 PixiJS。
 const MajView = lazy(() => import('@/components/song/MajView'));
-const SAMPLING = ['input', 59.94, 60, 90, 120, 144, 165, 240] as const;
-type Sampling = 'auto' | typeof SAMPLING[number];
+const FRAME_RATES = [undefined, 59.94, 60, 90, 120, 144, 165, 240];
 
 type ScoreReplayProps = Pick<MajViewProps, 'level' | 'cover' | 'onCoverError' | 'trackUrl' | 'videoUrl' | 'artist' | 'title'> & {
   playRecordId: string;
   chartUrl: string;
-  replayTapCounts?: MajViewProps['replayTapCounts'];
   onResult: (result: ReplayResult | undefined) => void;
 };
 
-export default function ScoreReplay({ replayTapCounts, onResult, ...props }: ScoreReplayProps) {
+export default function ScoreReplay({ onResult, ...props }: ScoreReplayProps) {
   const { t } = useTranslation();
-  const [sampling, setSampling] = useState<Sampling>('auto');
+  const [sampling, setSampling] = useState(0);
   const [error, setError] = useState<TranslationKey>();
-  const options: readonly Sampling[] = replayTapCounts ? ['auto', ...SAMPLING] : SAMPLING;
-  const selected = sampling === 'auto' && !replayTapCounts ? 'input' : sampling;
-  const labels = options.map(mode => mode === 'auto' ? t('score/ScorePage.AutoCalibrate')
-    : mode === 'input' ? t('score/ScorePage.ByEvent') : mode + ' Hz');
+  const labels = FRAME_RATES.map(rate => rate ? rate + ' Hz' : t('score/ScorePage.ByEvent'));
 
   function replayFailed(cause: Error) {
     onResult(undefined);
@@ -49,8 +44,7 @@ export default function ScoreReplay({ replayTapCounts, onResult, ...props }: Sco
           <Suspense fallback={<SectionLoading />}>
             <MajView
               {...props}
-              replayFrameRate={typeof selected === 'number' ? selected : undefined}
-              replayTapCounts={selected === 'auto' ? replayTapCounts : undefined}
+              replayFrameRate={FRAME_RATES[sampling]}
               onReplayResult={onResult}
               onReplayError={replayFailed}
               onTextError={message => { if (message) setError('song/MajView.LoadFailed'); }}
@@ -70,7 +64,7 @@ export default function ScoreReplay({ replayTapCounts, onResult, ...props }: Sco
             <SortMenu
               compact icon={null} placement="up" label={t('score/ScorePage.Sampling')}
               options={labels}
-              value={options.indexOf(selected)} onChange={index => setSampling(options[index])}
+              value={sampling} onChange={setSampling}
             />
           </div>
         </div>

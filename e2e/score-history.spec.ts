@@ -170,10 +170,10 @@ for (const size of ['desktop', 'mobile']) {
     await expect(board).toHaveCount(0);
   });
 
-  test(`${size}: switching between calibrated and input-only results preserves the recording and position`, async ({ page }) => {
+  test(`${size}: published Tap counts cannot change a replay computed from chart and IO`, async ({ page }) => {
     const requests = await mockScores(page, language);
-    // A press 20 ms after every note. The missing clock offset separates
-    // ordinary Perfect and Critical Perfect without changing accuracy.
+    // All 96 taps arrive 20 ms late (Perfect 2, two DX points).
+    // Publish a conflicting all-critical record and verify that it cannot shift any hit.
     const events = Array.from({ length: 96 * 12 }, (_, i) => ({
       version: 1, inputId: i % 12 < 2 ? 0 : 16, state: i % 2 ? 0 : 1, timestampMs: 920 + Math.round(i * 1000 / 60),
     }));
@@ -191,7 +191,8 @@ for (const size of ['desktop', 'mobile']) {
     }));
     await page.goto('/score?id=' + recorded.id);
     const status = page.locator('.score-play-stats [role="status"]');
-    await expect(status).toContainText(labels.ReplayMatched);
+    await expect(status).toContainText(labels.ReplayDiff);
+    await expect(status).toContainText('192');
     const seek = page.locator('.majview-controls input[type="range"]');
     // Score computation can finish before WebGL and the transport controls are ready.
     await expect(seek).toBeEnabled();
@@ -202,14 +203,21 @@ for (const size of ['desktop', 'mobile']) {
     const offset = await counter.evaluate(element =>
       element.getBoundingClientRect().top - element.closest('.majview')!.getBoundingClientRect().top);
     expect(offset).toBeGreaterThanOrEqual(0);
-    await expect(counter).toContainText('DX Score288');
+    await expect(counter).toContainText('DX Score192');
     await expect(counter).toContainText('FiNALE100.0000%');
-    for (const [mode, expected, dx] of [[labels.ByEvent, labels.ReplayDiff, 192], [labels.AutoCalibrate, labels.ReplayMatched, 288]] as const) {
+    await page.getByText(labels.ReplayBreakdown, { exact: true }).click();
+    const breakdown = page.getByRole('table', { name: labels.ReplayBreakdown });
+    await expect(breakdown.locator('caption')).toContainText('1,152');
+    await expect(breakdown.locator('caption')).toContainText('60 Hz');
+    await expect(breakdown.getByRole('row', { name: /^Tap / })).toContainText('192');
+    await expect(page.getByText('0 × 3 + 96 × 2 + 0 = 192')).toBeVisible();
+    for (const mode of ['120 Hz', labels.ByEvent]) {
       await page.getByRole('button', { name: new RegExp(labels.Sampling) }).click();
       await page.getByRole('menuitemradio', { name: mode }).click();
-      await expect(status).toContainText(expected);
+      await expect(status).toContainText(labels.ReplayDiff);
+      await expect(breakdown.locator('caption')).toContainText(mode === labels.ByEvent ? '60 Hz' : mode);
       await expect(counter).toContainText('96/96');
-      await expect(counter).toContainText('DX Score' + dx);
+      await expect(counter).toContainText('DX Score192');
       await expect(page.locator('.score-play-stats dd').nth(2)).toHaveText('288');
     }
     expect(requests).toEqual([recordUrl]);

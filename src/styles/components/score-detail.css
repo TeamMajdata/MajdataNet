@@ -79,6 +79,16 @@
 .score-play-stats .score-metrics { grid-template-columns: 1fr; gap: 0; }
 .score-play-stats .score-metrics > div { padding-bottom: 1rem; border-bottom: 1px solid rgb(255 255 255 / 10%); margin-bottom: 1rem; }
 .score-play-stats .score-metrics > div:first-child dd { font-size: 2.125rem; }
+.score-replay-breakdown { margin-top: .75rem; font-size: .8125rem; font-variant-numeric: tabular-nums; }
+.score-replay-breakdown summary { cursor: pointer; color: #bae6fd; padding-block: .25rem; }
+.score-replay-breakdown summary:focus-visible { outline: 2px solid #93c5fd; outline-offset: 3px; }
+.score-replay-breakdown table { width: 100%; margin: .625rem 0; font-size: .75rem; text-align: right; }
+.score-replay-breakdown th { color: rgb(255 255 255 / 70%); font-weight: 500; }
+.score-replay-breakdown tbody th { text-align: left; }
+.score-replay-breakdown :is(th, td) { padding: .225rem .125rem; }
+.score-replay-breakdown thead { border-bottom: 1px solid rgb(255 255 255 / 12%); }
+.score-replay-breakdown td:last-child, .score-replay-breakdown strong { color: #bae6fd; font-weight: 600; }
+.score-replay-breakdown p { text-align: right; }
 .score-stage {
   display: flex;
   justify-content: center;

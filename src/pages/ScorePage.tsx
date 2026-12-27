@@ -90,11 +90,56 @@ function ReplayComparison({ score, result }: { score: ScoreDetails; result?: Rep
             })}
           </p>
         )}
-        <p className="mt-1">{result.calibration
-          ? t('score/ScorePage.ReplayCalibrated', { offset: result.calibration.offsetMs, speed: result.calibration.tapSpeed })
-          : t('score/ScorePage.ReplayInputOnly')}</p>
+        <p className="mt-1">{t('score/ScorePage.ReplayInputOnly')}</p>
       </div>
     </div>
+  );
+}
+
+const noteKinds = ['tap', 'hold', 'slide', 'touch', 'break'] as const;
+
+function ReplayBreakdown({ result }: { result: ReplayResult }) {
+  const { t } = useTranslation();
+  const inputs = result.inputs.toLocaleString(getLocale());
+  const formatRate = (rate: number) => rate.toLocaleString(getLocale(), { maximumFractionDigits: 2 });
+  const sampling = result.observedRate !== null
+    ? t('score/ScorePage.ReplayObserved', { inputs, rate: formatRate(result.observedRate) })
+    : result.frameRate !== null
+      ? t('score/ScorePage.ReplayFixed', { inputs, rate: formatRate(result.frameRate) })
+      : t('score/ScorePage.ReplayEvents', { inputs });
+  const rows = noteKinds.map(kind => result.byType[kind]);
+  const total = (key: keyof typeof rows[number]) => rows.reduce((sum, counts) => sum + counts[key], 0);
+  return (
+    <details className="score-replay-breakdown">
+      <summary>{t('score/ScorePage.ReplayBreakdown')}</summary>
+      <table aria-label={t('score/ScorePage.ReplayBreakdown')}>
+        <caption className="text-left text-white/65 pb-2">{sampling}</caption>
+        <thead>
+          <tr>
+            <th scope="col" />
+            <th scope="col" title="Critical Perfect">CP</th>
+            <th scope="col" title="Perfect">P</th>
+            <th scope="col" title="Great">GR</th>
+            <th scope="col" title="Good">GD</th>
+            <th scope="col" title="Miss">MS</th>
+            <th scope="col" title={t('score/ScorePage.DxScore')}>DX</th>
+          </tr>
+        </thead>
+        <tbody>
+          {noteKinds.map(kind => {
+            const row = result.byType[kind];
+            return (
+              <tr key={kind}>
+                <th scope="row">{kind[0].toUpperCase() + kind.slice(1)}</th>
+                <td>{row.critical}</td><td>{row.perfect}</td><td>{row.great}</td>
+                <td>{row.good}</td><td>{row.miss}</td><td>{row.dxScore}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <p>{total('critical')} × 3 + {total('perfect')} × 2 + {total('great')} = <strong>{result.dxScore}</strong></p>
+    </details>
   );
 }
 
@@ -198,6 +243,7 @@ function ScoreContent({ score }: { score: ScoreDetails }) {
             <div className="score-play-stats">
               <ScoreMetrics score={score} />
               <ReplayComparison score={score} result={result} />
+              {result && <ReplayBreakdown result={result} />}
             </div>
           </>
         )}
