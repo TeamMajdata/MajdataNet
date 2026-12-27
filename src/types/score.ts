@@ -75,6 +75,9 @@ export interface BestScoreDetails extends ScoreDetailsBase {
 
 export interface PlayScoreDetails extends ScoreDetailsBase {
   hasRecord: boolean;
+  /** 单次成绩才有各类音符的判定分布。旧记录可能没有上传。 */
+  detail?: Record<'tap' | 'hold' | 'slide' | 'touch' | 'break', Record<string, number>> | null;
+  judge_style?: number | null;
   modifications?: never;
 }
 

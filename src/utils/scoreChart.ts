@@ -26,6 +26,7 @@ export function resolveScoreChart(score: ScoreDetails, info?: OnlineChartInfo) {
   const replay = score.hasRecord && chart && matched && chartUrl && trackUrl
     ? {
         playRecordId: score.id, level, title, artist: chart.metadata.artist,
+        replayTapCounts: score.judge_style === 0 ? score.detail?.tap : undefined,
         chartUrl, trackUrl, videoUrl: mediaUrl(resources?.video?.url),
       }
     : null;

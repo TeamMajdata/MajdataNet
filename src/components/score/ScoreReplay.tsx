@@ -4,24 +4,32 @@ import { LuRotateCw } from 'react-icons/lu';
 import { ReplayRequestError } from '@majdata/majview/replay';
 import SectionLoading from '@/components/ui/SectionLoading';
 import SortMenu from '@/components/ui/SortMenu';
-import type { MajViewProps } from '@majdata/majview';
+import type { MajViewProps, ReplayResult } from '@majdata/majview';
 import type { TranslationKey } from '@/i18n';
 
 // 历史和无回放的成绩不需要加载 PixiJS。
 const MajView = lazy(() => import('@/components/song/MajView'));
-const FRAME_RATES = [undefined, 59.94, 60, 90, 120, 144, 165, 240];
+const SAMPLING = ['input', 59.94, 60, 90, 120, 144, 165, 240] as const;
+type Sampling = 'auto' | typeof SAMPLING[number];
 
 type ScoreReplayProps = Pick<MajViewProps, 'level' | 'cover' | 'onCoverError' | 'trackUrl' | 'videoUrl' | 'artist' | 'title'> & {
   playRecordId: string;
   chartUrl: string;
+  replayTapCounts?: MajViewProps['replayTapCounts'];
+  onResult: (result: ReplayResult | undefined) => void;
 };
 
-export default function ScoreReplay(props: ScoreReplayProps) {
+export default function ScoreReplay({ replayTapCounts, onResult, ...props }: ScoreReplayProps) {
   const { t } = useTranslation();
-  const [sampling, setSampling] = useState(0);
+  const [sampling, setSampling] = useState<Sampling>('auto');
   const [error, setError] = useState<TranslationKey>();
+  const options: readonly Sampling[] = replayTapCounts ? ['auto', ...SAMPLING] : SAMPLING;
+  const selected = sampling === 'auto' && !replayTapCounts ? 'input' : sampling;
+  const labels = options.map(mode => mode === 'auto' ? t('score/ScorePage.AutoCalibrate')
+    : mode === 'input' ? t('score/ScorePage.ByEvent') : mode + ' Hz');
 
   function replayFailed(cause: Error) {
+    onResult(undefined);
     if (cause instanceof ReplayRequestError && cause.status === 404) setError('score/ScorePage.ReplayMissing');
     else if (cause instanceof TypeError) setError('song/MajView.ReplayFailed');
     else setError('score/ScorePage.ReplayInvalid');
@@ -41,7 +49,9 @@ export default function ScoreReplay(props: ScoreReplayProps) {
           <Suspense fallback={<SectionLoading />}>
             <MajView
               {...props}
-              replayFrameRate={FRAME_RATES[sampling]}
+              replayFrameRate={typeof selected === 'number' ? selected : undefined}
+              replayTapCounts={selected === 'auto' ? replayTapCounts : undefined}
+              onReplayResult={onResult}
               onReplayError={replayFailed}
               onTextError={message => { if (message) setError('song/MajView.LoadFailed'); }}
               gestures shortcuts
@@ -59,8 +69,8 @@ export default function ScoreReplay(props: ScoreReplayProps) {
             {t('score/ScorePage.Sampling')}
             <SortMenu
               compact icon={null} placement="up" label={t('score/ScorePage.Sampling')}
-              options={FRAME_RATES.map(rate => rate ? rate + ' Hz' : t('score/ScorePage.ByEvent'))}
-              value={sampling} onChange={setSampling}
+              options={labels}
+              value={options.indexOf(selected)} onChange={index => setSampling(options[index])}
             />
           </div>
         </div>

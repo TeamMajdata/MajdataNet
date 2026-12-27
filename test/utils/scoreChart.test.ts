@@ -43,6 +43,17 @@ describe('resolveScoreChart', () => {
     expect(replay?.trackUrl).toBe(track.url);
   });
 
+  it('passes only the original play’s default-style Tap counts for clock reconstruction', () => {
+    const detail = { tap: { perfect: 4 }, hold: {}, break: {}, slide: {}, touch: {} };
+    const replay = resolveScoreChart({ ...play, detail, judge_style: 0 }, info).replay;
+    expect(replay?.replayTapCounts).toBe(detail.tap);
+    expect(replay).not.toHaveProperty('acc');
+    expect(replay).not.toHaveProperty('dxScore');
+    for (const judge_style of [undefined, null, 1, 2, 3]) {
+      expect(resolveScoreChart({ ...play, detail, judge_style }, info).replay?.replayTapCounts).toBeUndefined();
+    }
+  });
+
   it('never builds a replay from an aggregate ID or a play without input', () => {
     const best: ScoreDetails = {
       ...play, id: '3'.repeat(24), hasRecord: undefined,

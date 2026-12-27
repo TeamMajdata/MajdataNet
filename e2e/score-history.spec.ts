@@ -170,6 +170,47 @@ for (const size of ['desktop', 'mobile']) {
     await expect(board).toHaveCount(0);
   });
 
+  test(`${size}: switching between calibrated and input-only results preserves the recording and position`, async ({ page }) => {
+    const requests = await mockScores(page, language);
+    // A press 20 ms after every note. The missing clock offset separates
+    // ordinary Perfect and Critical Perfect without changing accuracy.
+    const events = Array.from({ length: 96 * 12 }, (_, i) => ({
+      version: 1, inputId: i % 12 < 2 ? 0 : 16, state: i % 2 ? 0 : 1, timestampMs: 920 + Math.round(i * 1000 / 60),
+    }));
+    const empty = {
+      miss: 0, lateGood: 0, lateGreat3rd: 0, lateGreat2nd: 0, lateGreat: 0, latePerfect3rd: 0, latePerfect2nd: 0,
+      perfect: 0, fastPerfect2nd: 0, fastPerfect3rd: 0, fastGreat: 0, fastGreat2nd: 0, fastGreat3rd: 0, fastGood: 0, tooFast: 0,
+    };
+    await page.route('**/maiscore/by-id/' + recorded.id, route => route.fulfill({ json: {
+      ...recorded, acc: { dx: 100, classic: 100 }, dxScore: 288, comboState: 3, judge_style: 0,
+      detail: { tap: { ...empty, perfect: 96 }, hold: empty, break: empty, slide: empty, touch: empty },
+    } }));
+    await page.route('**' + recordUrl, route => route.fulfill({ json: { play_record_id: recorded.id, records: events } }));
+    await page.route('**/maichart/' + original.id + '/chart', route => route.fulfill({
+      contentType: 'text/plain', body: '&first=0.9\n&inote_4=(150){8}' + '1,'.repeat(96),
+    }));
+    await page.goto('/score?id=' + recorded.id);
+    const status = page.locator('.score-play-stats [role="status"]');
+    await expect(status).toContainText(labels.ReplayMatched);
+    const seek = page.locator('.majview-controls input[type="range"]');
+    // Score computation can finish before WebGL and the transport controls are ready.
+    await expect(seek).toBeEnabled();
+    await seek.press('End');
+    const counter = page.locator('.majview-counter-top');
+    await expect(counter).toContainText('DX Score288');
+    await expect(counter).toContainText('FiNALE100.0000%');
+    for (const [mode, expected, dx] of [[labels.ByEvent, labels.ReplayDiff, 192], [labels.AutoCalibrate, labels.ReplayMatched, 288]] as const) {
+      await page.getByRole('button', { name: new RegExp(labels.Sampling) }).click();
+      await page.getByRole('menuitemradio', { name: mode }).click();
+      await expect(status).toContainText(expected);
+      await expect(counter).toContainText('96/96');
+      await expect(counter).toContainText('DX Score' + dx);
+      await expect(page.locator('.score-play-stats dd').nth(2)).toHaveText('288');
+    }
+    expect(requests).toEqual([recordUrl]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
+
   test(`${size}: Best 50 links to history and recent plays open a replay directly`, async ({ page }) => {
     const records = await mockScores(page, language);
     await page.goto('/space?id=' + player.username);

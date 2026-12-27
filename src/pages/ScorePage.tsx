@@ -1,10 +1,11 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { useTranslation } from 'react-i18next';
-import { LuArrowLeft, LuArrowUpRight, LuClock3, LuInfo, LuLink, LuMusic2, LuRotateCw, LuSmartphone } from 'react-icons/lu';
+import { LuArrowLeft, LuArrowUpRight, LuCircleCheck, LuClock3, LuInfo, LuLink, LuMusic2, LuRotateCw, LuSmartphone } from 'react-icons/lu';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import useSWR from 'swr';
+import type { ReplayResult } from '@majdata/majview';
 import { defaultCover } from '@majdata/majview/skin';
 import PageLayout from '@/components/layout/PageLayout';
 import ScoreHistory from '@/components/score/ScoreHistory';
@@ -70,6 +71,33 @@ function ScoreMetrics({ score }: { score: ScoreDetails }) {
   );
 }
 
+function ReplayComparison({ score, result }: { score: ScoreDetails; result?: ReplayResult }) {
+  const { t } = useTranslation();
+  if (!result) return <p className="score-note"><LuInfo aria-hidden="true" />{t('score/ScorePage.ReplayHint')}</p>;
+  const matches = result.dxScore === score.dxScore && result.comboState === score.comboState
+    && result.dx === score.acc.dx && result.classic === score.acc.classic;
+  return (
+    <div className="score-note" role="status">
+      {matches ? <LuCircleCheck className="text-emerald-300" aria-hidden="true" /> : <LuInfo aria-hidden="true" />}
+      <div>
+        <p className={matches ? 'font-medium text-emerald-200' : 'font-medium text-white/90'}>
+          {matches ? t('score/ScorePage.ReplayMatched') : t('score/ScorePage.ReplayDiff')}
+        </p>
+        {!matches && (
+          <p className="mt-1 tabular-nums">
+            {t('score/ScorePage.ReplayComputed', {
+              dx: result.dx.toFixed(4), classic: result.classic.toFixed(4), score: result.dxScore,
+            })}
+          </p>
+        )}
+        <p className="mt-1">{result.calibration
+          ? t('score/ScorePage.ReplayCalibrated', { offset: result.calibration.offsetMs, speed: result.calibration.tapSpeed })
+          : t('score/ScorePage.ReplayInputOnly')}</p>
+      </div>
+    </div>
+  );
+}
+
 function BackButton() {
   const { t } = useTranslation();
   const { state } = useLocation();
@@ -88,6 +116,7 @@ function ScoreContent({ score }: { score: ScoreDetails }) {
   const { data, isLoading, error, mutate } = useSWR<OnlineChartInfo>(
     endpoints.maichart.chartInfo(score.chartId), apiFetcher, lookupOptions,
   );
+  const [result, setResult] = useState<ReplayResult>();
   const { chart, level, matched, songPath, title, cover, replay } = resolveScoreChart(score, data);
   const { src, onError } = useChartMediaUrl(cover);
   const coverSrc = src ?? defaultCover();
@@ -165,10 +194,10 @@ function ScoreContent({ score }: { score: ScoreDetails }) {
         </div>
         {replay && (
           <>
-            <ScoreReplay {...replay} cover={coverSrc} onCoverError={onError} />
+            <ScoreReplay {...replay} cover={coverSrc} onCoverError={onError} onResult={setResult} />
             <div className="score-play-stats">
               <ScoreMetrics score={score} />
-              <p className="score-note"><LuInfo aria-hidden="true" />{t('score/ScorePage.ReplayHint')}</p>
+              <ReplayComparison score={score} result={result} />
             </div>
           </>
         )}
