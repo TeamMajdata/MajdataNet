@@ -596,6 +596,10 @@
     "Retry": "重试",
     "Sampling": "判定采样",
     "ScoreLoadFailed": "成绩加载失败",
+    "Timing": "判定时间",
+    "TimingFrame": "处理帧",
+    "TimingHint": "原局未记录此选项，切换仅用于模拟。",
+    "TimingPress": "按下时刻",
     "Touch": "触区",
     "UnknownPlayer": "未知玩家"
   },

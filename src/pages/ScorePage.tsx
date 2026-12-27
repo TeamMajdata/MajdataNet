@@ -113,7 +113,12 @@ function ReplayBreakdown({ result }: { result: ReplayResult }) {
     <details className="score-replay-breakdown">
       <summary>{t('score/ScorePage.ReplayBreakdown')}</summary>
       <table aria-label={t('score/ScorePage.ReplayBreakdown')}>
-        <caption className="text-left text-white/65 pb-2">{sampling}</caption>
+        <caption className="text-left text-white/65 pb-2">
+          {sampling}
+          {result.frameRate != null && <> · {result.inputTimestampJudge
+            ? t('score/ScorePage.TimingPress')
+            : t('score/ScorePage.TimingFrame')}</>}
+        </caption>
         <thead>
           <tr>
             <th scope="col" />

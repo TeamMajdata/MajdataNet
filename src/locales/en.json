@@ -602,6 +602,10 @@
     "Retry": "Retry",
     "Sampling": "Judgment sampling",
     "ScoreLoadFailed": "Could not load this score",
+    "Timing": "Timing",
+    "TimingFrame": "Processing frame",
+    "TimingHint": "Timing is simulated because the original setting wasn’t recorded.",
+    "TimingPress": "Press time",
     "Touch": "Touch sensors",
     "UnknownPlayer": "Unknown player"
   },

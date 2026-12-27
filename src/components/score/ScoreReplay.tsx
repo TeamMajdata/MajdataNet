@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LuRotateCw } from 'react-icons/lu';
 import { ReplayRequestError } from '@majdata/majview/replay';
@@ -20,8 +20,17 @@ type ScoreReplayProps = Pick<MajViewProps, 'level' | 'cover' | 'onCoverError' | 
 export default function ScoreReplay({ onResult, ...props }: ScoreReplayProps) {
   const { t } = useTranslation();
   const [sampling, setSampling] = useState(0);
+  const [judgeOnPress, setJudgeOnPress] = useState(true);
   const [error, setError] = useState<TranslationKey>();
+  const timingId = useId();
+  const frameRate = FRAME_RATES[sampling];
   const labels = FRAME_RATES.map(rate => rate ? rate + ' Hz' : t('score/ScorePage.ByEvent'));
+
+  function selectSampling(index: number) {
+    setSampling(index);
+    // 原局不记录此选项。仅按输入时使用默认值，下次手动选择帧率也从按下时刻开始。
+    if (FRAME_RATES[index] === undefined) setJudgeOnPress(true);
+  }
 
   function replayFailed(cause: Error) {
     onResult(undefined);
@@ -44,7 +53,8 @@ export default function ScoreReplay({ onResult, ...props }: ScoreReplayProps) {
           <Suspense fallback={<SectionLoading />}>
             <MajView
               {...props}
-              replayFrameRate={FRAME_RATES[sampling]}
+              replayFrameRate={frameRate}
+              replayInputTimestampJudge={judgeOnPress}
               onReplayResult={onResult}
               onReplayError={replayFailed}
               onTextError={message => { if (message) setError('song/MajView.LoadFailed'); }}
@@ -64,9 +74,35 @@ export default function ScoreReplay({ onResult, ...props }: ScoreReplayProps) {
             <SortMenu
               compact icon={null} placement="up" label={t('score/ScorePage.Sampling')}
               options={labels}
-              value={sampling} onChange={setSampling}
+              value={sampling} onChange={selectSampling}
             />
           </div>
+          {frameRate !== undefined && (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 w-full">
+              <div className="flex flex-wrap items-center gap-2">
+                <span id={timingId}>{t('score/ScorePage.Timing')}</span>
+                <div
+                  role="radiogroup" aria-labelledby={timingId} aria-describedby={timingId + '-hint'}
+                  className="inline-flex rounded-lg bg-white/5 p-0.5"
+                  onKeyUp={event => {
+                    // 用方向键切换选项时，松开按键不应触发播放器的全局快进和快退。
+                    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') event.stopPropagation();
+                  }}
+                >
+                  {[true, false].map(onPress => (
+                    <label key={String(onPress)} className="cursor-pointer">
+                      <input type="radio" name={timingId} className="peer sr-only"
+                        checked={judgeOnPress === onPress} onChange={() => setJudgeOnPress(onPress)} />
+                      <span className="inline-flex h-8 items-center rounded-md px-2.5 hover:text-white peer-checked:bg-sky-400/15 peer-checked:text-sky-200 peer-focus-visible:outline-2 peer-focus-visible:outline-sky-300">
+                        {onPress ? t('score/ScorePage.TimingPress') : t('score/ScorePage.TimingFrame')}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+              <span id={timingId + '-hint'} className="flex-1 basis-56 leading-relaxed">{t('score/ScorePage.TimingHint')}</span>
+            </div>
+          )}
         </div>
       )}
     </section>

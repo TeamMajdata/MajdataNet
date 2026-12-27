@@ -596,6 +596,10 @@
     "Retry": "다시 시도",
     "Sampling": "판정 샘플링",
     "ScoreLoadFailed": "점수를 불러올 수 없습니다",
+    "Timing": "판정 시점",
+    "TimingFrame": "처리 프레임",
+    "TimingHint": "플레이 당시 설정이 기록되지 않아 선택한 시점으로 판정을 시뮬레이션합니다.",
+    "TimingPress": "누른 시점",
     "Touch": "터치 센서",
     "UnknownPlayer": "알 수 없는 플레이어"
   },

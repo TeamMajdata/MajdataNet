@@ -152,6 +152,8 @@ for (const size of ['desktop', 'mobile']) {
     await board.getByRole('button', { name: viewer.Pause, exact: true }).click();
     await expect(play).toBeEnabled();
     const sampling = page.getByRole('button', { name: labels.Sampling + ' ' + labels.ByEvent });
+    const timing = page.getByRole('radiogroup', { name: labels.Timing });
+    await expect(timing).toHaveCount(0);
     if (size === 'desktop') {
       await sampling.press('Space');
       await page.getByRole('menuitemradio', { name: '120 Hz' }).press('Space');
@@ -162,7 +164,24 @@ for (const size of ['desktop', 'mobile']) {
     }
     await expect(page.getByRole('button', { name: labels.Sampling + ' 120 Hz' })).toBeVisible();
     await expect(board.locator('.majview-counter-top')).toContainText(/DX Score[1-9]/);
+    const pressTime = timing.getByRole('radio', { name: labels.TimingPress });
+    await expect(pressTime).toBeChecked();
+    const timingCaption = page.locator('.score-replay-breakdown caption');
+    await expect(timingCaption).toContainText(labels.TimingPress);
+    await expect(timing).toHaveAccessibleDescription(labels.TimingHint);
+    if (size === 'desktop') await pressTime.press('ArrowRight');
+    else await timing.getByText(labels.TimingFrame).tap();
+    await expect(timing.getByRole('radio', { name: labels.TimingFrame })).toBeChecked();
+    await expect(timingCaption).toContainText(labels.TimingFrame);
+    await expect(play).toBeEnabled();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.getByRole('button', { name: labels.Sampling + ' 120 Hz' }).click();
+    await page.getByRole('menuitemradio', { name: labels.ByEvent }).click();
+    await expect(timing).toHaveCount(0);
+    await sampling.click();
+    await page.getByRole('menuitemradio', { name: '60 Hz', exact: true }).click();
+    await expect(pressTime).toBeChecked();
+    await expect(play).toBeEnabled();
     expect(records).toEqual([recordUrl]);
     await page.goBack();
     await expect(filter).toHaveAttribute('aria-pressed', 'true');

@@ -596,6 +596,10 @@
     "Retry": "再試行",
     "Sampling": "判定サンプリング",
     "ScoreLoadFailed": "スコアを読み込めませんでした",
+    "Timing": "判定タイミング",
+    "TimingFrame": "処理フレーム",
+    "TimingHint": "プレイ時の設定は記録されていないため、選択したタイミングで判定をシミュレートします。",
+    "TimingPress": "押下時刻",
     "Touch": "タッチセンサー",
     "UnknownPlayer": "不明なプレイヤー"
   },
