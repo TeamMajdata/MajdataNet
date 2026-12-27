@@ -84,10 +84,6 @@ export default function ScoreReplay({ onResult, ...props }: ScoreReplayProps) {
                 <div
                   role="radiogroup" aria-labelledby={timingId} aria-describedby={timingId + '-hint'}
                   className="inline-flex rounded-lg bg-white/5 p-0.5"
-                  onKeyUp={event => {
-                    // 用方向键切换选项时，松开按键不应触发播放器的全局快进和快退。
-                    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') event.stopPropagation();
-                  }}
                 >
                   {[true, false].map(onPress => (
                     <label key={String(onPress)} className="cursor-pointer">

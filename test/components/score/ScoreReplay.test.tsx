@@ -12,10 +12,6 @@ afterEach(() => { vi.unstubAllGlobals(); });
 it('only offers timing for fixed rates, keeps the choice across rates and resets it on inputs only', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   const container = document.createElement('div');
-  const parent = document.createElement('div');
-  const seek = vi.fn();
-  parent.append(container);
-  parent.addEventListener('keyup', seek);
   const root = createRoot(container);
   const props = () => vi.mocked(MajView).mock.calls.at(-1)?.[0];
   const options = () => Array.from(container.querySelectorAll<HTMLInputElement>('input[type=radio]'));
@@ -40,8 +36,6 @@ it('only offers timing for fixed rates, keeps the choice across rates and resets
     expect(options().map(input => input.checked)).toEqual([true, false]);
     expect(props()).toMatchObject({ replayFrameRate: 59.94, replayInputTimestampJudge: true });
     act(() => options()[1].click());
-    options()[1].dispatchEvent(new KeyboardEvent('keyup', { key: 'ArrowRight', bubbles: true }));
-    expect(seek).not.toHaveBeenCalled();
     expect(props()).toMatchObject({ replayFrameRate: 59.94, replayInputTimestampJudge: false });
     selectRate('120 Hz');
     expect(props()).toMatchObject({ replayFrameRate: 120, replayInputTimestampJudge: false });
