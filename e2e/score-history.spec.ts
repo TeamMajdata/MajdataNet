@@ -195,8 +195,13 @@ for (const size of ['desktop', 'mobile']) {
     const seek = page.locator('.majview-controls input[type="range"]');
     // Score computation can finish before WebGL and the transport controls are ready.
     await expect(seek).toBeEnabled();
+    // A centered scroll to the seek control must not scroll the oversized backdrop inside the player.
+    await seek.evaluate(element => element.scrollIntoView({ block: 'center' }));
     await seek.press('End');
     const counter = page.locator('.majview-counter-top');
+    const offset = await counter.evaluate(element =>
+      element.getBoundingClientRect().top - element.closest('.majview')!.getBoundingClientRect().top);
+    expect(offset).toBeGreaterThanOrEqual(0);
     await expect(counter).toContainText('DX Score288');
     await expect(counter).toContainText('FiNALE100.0000%');
     for (const [mode, expected, dx] of [[labels.ByEvent, labels.ReplayDiff, 192], [labels.AutoCalibrate, labels.ReplayMatched, 288]] as const) {
