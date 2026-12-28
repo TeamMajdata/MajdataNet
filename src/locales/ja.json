@@ -762,6 +762,8 @@
     "Pause": "一時停止",
     "Play": "再生",
     "Position": "再生位置",
+    "Replay": "リプレイ",
+    "ReplayFailed": "リプレイを読み込めませんでした：",
     "ResetSettings": "初期設定に戻す",
     "Restart": "最初から",
     "SettingAnswer": "Answer音",

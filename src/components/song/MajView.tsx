@@ -15,6 +15,8 @@ const messages = {
   Pause: 'song/MajView.Pause',
   Play: 'song/MajView.Play',
   Position: 'song/MajView.Position',
+  Replay: 'song/MajView.Replay',
+  ReplayFailed: 'song/MajView.ReplayFailed',
   ResetSettings: 'song/MajView.ResetSettings',
   Restart: 'song/MajView.Restart',
   SettingAnswer: 'song/MajView.SettingAnswer',
