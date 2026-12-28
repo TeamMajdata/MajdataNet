@@ -153,7 +153,7 @@ SongPage
                                                                                   │
 接口 /track ──▶ Transport.load ──▶ AudioBuffer ──▶ Web Audio 排程 ──▶ Transport ──┤
                                                                                   ├─▶ frame() 每帧读 time
-接口 /video ──▶ <video> ──▶ syncVideo（±3% 追帧 / 大偏差直接 seek） ────────────────┤
+接口 /video ──▶ <video> ──▶ VideoSync（±3% 追帧 / 提前 seek 再等） ─────────────────┤
                                                                                   │
 localStorage ◀──▶ ViewSettings ──▶ Board.settings / Transport.setSettings ────────┘
 ```
@@ -209,13 +209,20 @@ localStorage ◀──▶ ViewSettings ──▶ Board.settings / Transport.setS
 
 ### 4.6 背景视频同步
 
-`syncVideo()` 每帧把 `<video>` 对齐到播放时间：
+`syncVideo()` 每帧调用 `VideoSync`（`packages/majview/src/core/videoSync.ts`），把 `<video>` 对齐到播放时间。音频是主时钟，不会停下来等视频：
 
 | 偏差 | 处理 |
 |---|---|
-| `> 150ms`（或强制对齐时 `> 15ms`） | 直接改 `currentTime`，并设置 `playbackRate` |
+| `> 150ms`（或强制对齐时 `> 15ms`） | 目标已缓冲：直接改 `currentTime`；没缓冲：见下面的“缓冲跟不上” |
 | `20ms – 150ms` | 播放速率 ±3% 慢慢追，避免在阈值边缘反复 seek |
 | `< 20ms` | 只保证 `playbackRate` 和播放/暂停状态一致 |
+
+**缓冲跟不上**：落后时不能每帧 seek 到当前时间。画面还没到，音频又走远了，再 seek 会废掉刚才的请求，视频永远加载不出来（issue #101，iOS Safari 上表现为一直黑屏）。规则是：
+
+- 一次 seek 没完成前不发下一次（用户跳转除外；超过 10 秒没完成当作失败，允许重试）；
+- 追赶时 seek 到音频前面，暂停在那里缓冲，等音频走到再接着播。要重新下载时先提前 1 秒；
+- 短时间内又落后就把提前量加倍，最多 8 秒；
+- 缓冲超过 300ms 时隐藏视频露出封面，跟上后再显示。
 
 不要正好 seek 到 `video.duration`：Chrome 会把它当成播完，之后再 `play()` 不一定回得来。所以目标时间限制在 `duration - 0.06`。
 
@@ -265,7 +272,7 @@ loading ──谱面编译成功──▶ ready ──第一次点播放且音�
 
 - 第一次点播放前不挂 `src`（`preload="none"`），避免打开页面就下载整段视频。
 - 编辑器传 `preloadVideo`：谱面一就绪就挂 `src` 预加载，但仍然不主动播。
-- `<video>` 出过错后元素可能再也放不出画面：先重挂一次（`videoAttempt`），仍失败才隐藏。
+- `<video>` 出过错后元素可能再也放不出画面：隐藏并重挂一次（`videoAttempt`），重新 `load()`；10 秒内又出错就不再重试，保持封面。
 - `showJudge`（显示判定区）时强制用 `Default_Background.png` 并隐藏视频。
 
 ### 5.5 后台、锁屏与 WebGL
@@ -447,7 +454,7 @@ View 和 Edit 共用同一个 `MajView`，但传参不同：
 |---|---|
 | 谱面请求失败 / 解析失败 | `status='error'`，显示「谱面加载失败：<原因>」；保留封面；编辑器侧同时显示在编辑器底部 |
 | 音乐请求/解码失败 | 回到 `ready`，显示「音乐加载失败，请再点一次播放重试」；再点播放会重试 |
-| 背景视频加载失败 | 先重挂一次 `<video>`；仍失败则隐藏视频，不影响谱面 |
+| 背景视频加载失败 | 先重挂一次 `<video>`；10 秒内又失败则一直显示封面，不影响谱面 |
 | WebGL 上下文丢失 | `webglcontextrestored` 时重画一帧 |
 | 频谱 Worker 失败 | `console.warn` 并终止 Worker；波形退回纯绿色 |
 | 浏览器不支持全屏 | 不渲染全屏按钮 |
