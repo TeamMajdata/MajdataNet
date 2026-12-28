@@ -762,6 +762,8 @@
     "Pause": "暂停",
     "Play": "播放",
     "Position": "播放位置",
+    "Replay": "回放",
+    "ReplayFailed": "回放加载失败：",
     "ResetSettings": "恢复默认",
     "Restart": "从头播放",
     "SettingAnswer": "Answer 音",

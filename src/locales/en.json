@@ -770,6 +770,8 @@
     "Pause": "Pause",
     "Play": "Play",
     "Position": "Position",
+    "Replay": "Replay",
+    "ReplayFailed": "Couldn't load the replay:",
     "ResetSettings": "Reset to defaults",
     "Restart": "Restart",
     "SettingAnswer": "Answer",

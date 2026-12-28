@@ -762,6 +762,8 @@
     "Pause": "일시정지",
     "Play": "재생",
     "Position": "재생 위치",
+    "Replay": "리플레이",
+    "ReplayFailed": "리플레이를 불러오지 못했습니다:",
     "ResetSettings": "기본값으로 복원",
     "Restart": "처음부터",
     "SettingAnswer": "Answer 음",
