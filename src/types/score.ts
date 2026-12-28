@@ -2,6 +2,7 @@
  * 成绩相关类型定义
  */
 
+import type { PlaybackRecord } from '@majdata/majview/replay';
 import type { ComboState } from './enums';
 import type { OnlineMaiChart } from './song';
 import type { UserBrief, UserInfo } from './user';
@@ -11,11 +12,12 @@ interface Accuracy {
   classic: number;
 }
 
-/** 提交时只传成绩，userAgent 来自 HTTP 请求头。 */
+/** 可随成绩提交本局录制，userAgent 来自 HTTP 请求头。 */
 interface ScoreSubmission {
   acc?: Partial<Accuracy>;
   dxScore?: number;
   comboState?: ComboState;
+  playback_record?: PlaybackRecord | null;
 }
 
 export interface LevelScoreRequest extends ScoreSubmission {

@@ -61,7 +61,7 @@ async function mockScores(page: Page, language: 'en' | 'zh') {
     const { hostname, pathname, searchParams } = new URL(route.request().url());
     if (hostname !== '127.0.0.1') return route.abort();
     if (!pathname.startsWith('/api3/')) return route.continue();
-    if (pathname === recordUrl) return route.fulfill({ json: { play_record_id: recorded.id, records: replay } });
+    if (pathname === recordUrl) return route.fulfill({ json: { play_record_id: recorded.id, ...replay } });
     if (pathname.startsWith('/api3/api/maiscore/by-id/')) {
       const score = [first, recorded, latest, best].find(item => item.id === pathname.split('/').pop());
       return route.fulfill(score ? { json: score } : { status: 404 });
@@ -151,37 +151,17 @@ for (const size of ['desktop', 'mobile']) {
     await expect(board.locator('.majview-counter-top')).toContainText(/DX Score[1-9]/);
     await board.getByRole('button', { name: viewer.Pause, exact: true }).click();
     await expect(play).toBeEnabled();
-    const sampling = page.getByRole('button', { name: labels.Sampling + ' ' + labels.ByEvent });
-    const timing = page.getByRole('radiogroup', { name: labels.Timing });
-    await expect(timing).toHaveCount(0);
-    if (size === 'desktop') {
-      await sampling.press('Space');
-      await page.getByRole('menuitemradio', { name: '120 Hz' }).press('Space');
-      await expect(play).toBeEnabled();
-    } else {
-      await sampling.click();
-      await page.getByRole('menuitemradio', { name: '120 Hz' }).click();
-    }
-    await expect(page.getByRole('button', { name: labels.Sampling + ' 120 Hz' })).toBeVisible();
-    await expect(board.locator('.majview-counter-top')).toContainText(/DX Score[1-9]/);
-    const pressTime = timing.getByRole('radio', { name: labels.TimingPress });
-    await expect(pressTime).toBeChecked();
-    const timingCaption = page.locator('.score-replay-breakdown caption');
-    await expect(timingCaption).toContainText(labels.TimingPress);
-    await expect(timing).toHaveAccessibleDescription(labels.TimingHint);
-    if (size === 'desktop') await pressTime.press('ArrowRight');
-    else await timing.getByText(labels.TimingFrame).tap();
-    await expect(timing.getByRole('radio', { name: labels.TimingFrame })).toBeChecked();
-    await expect(timingCaption).toContainText(labels.TimingFrame);
-    await expect(play).toBeEnabled();
+    const metadata = page.locator('.score-replay-meta');
+    await expect(metadata.locator('dt')).toHaveText([labels.ReplayFrames, labels.ReplayInputs, labels.Timing]);
+    await expect(metadata.locator('dd')).toHaveText([
+      replay.playback_record.frames.length.toLocaleString(language),
+      replay.playback_record.records.length.toLocaleString(language),
+      labels.TimingPress,
+    ]);
+    await expect(page.getByText(labels.ReplayMatched)).toBeVisible();
+    await expect(page.locator('.score-replay-diff')).toHaveCount(0);
+    await expect(page.locator('.score-replay-bar :is(button,input,[role=radio])')).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    await page.getByRole('button', { name: labels.Sampling + ' 120 Hz' }).click();
-    await page.getByRole('menuitemradio', { name: labels.ByEvent }).click();
-    await expect(timing).toHaveCount(0);
-    await sampling.click();
-    await page.getByRole('menuitemradio', { name: '60 Hz', exact: true }).click();
-    await expect(pressTime).toBeChecked();
-    await expect(play).toBeEnabled();
     expect(records).toEqual([recordUrl]);
     await page.goBack();
     await expect(filter).toHaveAttribute('aria-pressed', 'true');
@@ -191,11 +171,15 @@ for (const size of ['desktop', 'mobile']) {
 
   test(`${size}: published Tap counts cannot change a replay computed from chart and IO`, async ({ page }) => {
     const requests = await mockScores(page, language);
-    // All 96 taps arrive 20 ms late (Perfect 2, two DX points).
-    // Publish a conflicting all-critical record and verify that it cannot shift any hit.
-    const events = Array.from({ length: 96 * 12 }, (_, i) => ({
-      version: 1, inputId: i % 12 < 2 ? 0 : 16, state: i % 2 ? 0 : 1, timestampMs: 920 + Math.round(i * 1000 / 60),
+    // Press times are exact, but the recorded mode uses delivery frames 20 ms late.
+    // The contradictory published score must never change the resulting Perfect 2s.
+    const frames = Array.from({ length: 96 * 12 + 120 }, (_, i) => ({
+      time: 0.92 + (i - 60) / 60, delta: 1 / 60,
     }));
+    const events = Array.from({ length: 96 }, (_, i) => [
+      { frame_index: 60 + 12 * i, input_id: 0, state: 1, press_time: 0.9 + 0.2 * i },
+      { frame_index: 61 + 12 * i, input_id: 0, state: 0 },
+    ]).flat();
     const empty = {
       miss: 0, lateGood: 0, lateGreat3rd: 0, lateGreat2nd: 0, lateGreat: 0, latePerfect3rd: 0, latePerfect2nd: 0,
       perfect: 0, fastPerfect2nd: 0, fastPerfect3rd: 0, fastGreat: 0, fastGreat2nd: 0, fastGreat3rd: 0, fastGood: 0, tooFast: 0,
@@ -204,14 +188,21 @@ for (const size of ['desktop', 'mobile']) {
       ...recorded, acc: { dx: 100, classic: 100 }, dxScore: 288, comboState: 3, judge_style: 0,
       detail: { tap: { ...empty, perfect: 96 }, hold: empty, break: empty, slide: empty, touch: empty },
     } }));
-    await page.route('**' + recordUrl, route => route.fulfill({ json: { play_record_id: recorded.id, records: events } }));
+    await page.route('**' + recordUrl, route => route.fulfill({ json: {
+      play_record_id: recorded.id,
+      playback_record: {
+        version: 1, settings: { ...replay.playback_record.settings, input_timestamp_judge: false },
+        frames, records: events,
+      },
+    } }));
     await page.route('**/maichart/' + original.id + '/chart', route => route.fulfill({
       contentType: 'text/plain', body: '&first=0.9\n&inote_4=(150){8}' + '1,'.repeat(96),
     }));
     await page.goto('/score?id=' + recorded.id);
     const status = page.locator('.score-play-stats [role="status"]');
     await expect(status).toContainText(labels.ReplayDiff);
-    await expect(status).toContainText('192');
+    await expect(status.locator('tbody td')).toHaveText(['288', '192']);
+    await expect(page.locator('.score-replay-meta dd')).toHaveText(['1,272', '192', labels.TimingFrame]);
     const seek = page.locator('.majview-controls input[type="range"]');
     // Score computation can finish before WebGL and the transport controls are ready.
     await expect(seek).toBeEnabled();
@@ -226,19 +217,15 @@ for (const size of ['desktop', 'mobile']) {
     await expect(counter).toContainText('FiNALE100.0000%');
     await page.getByText(labels.ReplayBreakdown, { exact: true }).click();
     const breakdown = page.getByRole('table', { name: labels.ReplayBreakdown });
-    await expect(breakdown.locator('caption')).toContainText('1,152');
-    await expect(breakdown.locator('caption')).toContainText('60 Hz');
     await expect(breakdown.getByRole('row', { name: /^Tap / })).toContainText('192');
     await expect(page.getByText('0 × 3 + 96 × 2 + 0 = 192')).toBeVisible();
-    for (const mode of ['120 Hz', labels.ByEvent]) {
-      await page.getByRole('button', { name: new RegExp(labels.Sampling) }).click();
-      await page.getByRole('menuitemradio', { name: mode }).click();
-      await expect(status).toContainText(labels.ReplayDiff);
-      await expect(breakdown.locator('caption')).toContainText(mode === labels.ByEvent ? '60 Hz' : mode);
-      await expect(counter).toContainText('96/96');
-      await expect(counter).toContainText('DX Score192');
-      await expect(page.locator('.score-play-stats dd').nth(2)).toHaveText('288');
-    }
+    await expect(counter).toContainText('96/96');
+    await expect(page.locator('.score-play-stats dd').nth(2)).toHaveText('288');
+    await seek.press('Home');
+    await expect(counter).toContainText('0/96');
+    await seek.press('End');
+    await expect(counter).toContainText('DX Score192');
+    await expect(page.locator('.score-replay-meta dd')).toHaveText(['1,272', '192', labels.TimingFrame]);
     expect(requests).toEqual([recordUrl]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
@@ -313,17 +300,25 @@ for (const [reason, response] of [
   });
 }
 
-for (const [reason, response] of [
-  ['ReplayInvalid', { json: { play_record_id: first.id, records: replay } }],
-  ['ReplayMissing', { status: 404 }],
+for (const [scenario, reason, response] of [
+  ['wrong play', 'ReplayInvalid', { json: { play_record_id: first.id, ...replay } }],
+  ['unsupported version', 'ReplayInvalid', { json: {
+    play_record_id: recorded.id, playback_record: { ...replay.playback_record, version: 2 },
+  } }],
+  ['missing frames', 'ReplayInvalid', { json: {
+    play_record_id: recorded.id, playback_record: { ...replay.playback_record, frames: [] },
+  } }],
+  ['missing replay', 'ReplayMissing', { status: 404 }],
 ] as const) {
-  test(`desktop: ${reason} never falls back to auto preview and allows retry`, async ({ page }) => {
+  test(`desktop: ${scenario} never falls back to auto preview and allows retry`, async ({ page }) => {
     const records = await mockScores(page, 'en');
     await page.route(recordUrl, route => route.fulfill(response), { times: 1 });
     await page.goto('/score?id=' + recorded.id);
     await expect(page.getByText(en['score/ScorePage'][reason])).toBeVisible();
     await expect(page.locator('.majview')).toHaveCount(0);
+    await expect(page.locator('.score-replay-meta, .score-replay-breakdown')).toHaveCount(0);
     await page.getByRole('button', { name: en['score/ScorePage'].Retry }).click();
+    await expect(page.getByText(en['score/ScorePage'].ReplayMatched)).toBeVisible();
     await expect(page.locator('.majview-replay')).toHaveText(en['song/MajView'].Replay);
     expect(records).toEqual([recordUrl, recordUrl]);
   });

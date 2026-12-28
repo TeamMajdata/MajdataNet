@@ -71,27 +71,54 @@ function ScoreMetrics({ score }: { score: ScoreDetails }) {
   );
 }
 
+/** 按上传的完整精度比较。若四位小数会掩盖差异，同时展开两个原值。 */
+function accuracyDifference(label: string, original: number, computed: number) {
+  if (original === computed) return null;
+  const showFull = original.toFixed(4) === computed.toFixed(4);
+  const percent = (value: number) => (showFull ? String(value) : value.toFixed(4)) + '%';
+  return { label, original: percent(original), computed: percent(computed) };
+}
+
 function ReplayComparison({ score, result }: { score: ScoreDetails; result?: ReplayResult }) {
   const { t } = useTranslation();
   if (!result) return <p className="score-note"><LuInfo aria-hidden="true" />{t('score/ScorePage.ReplayHint')}</p>;
-  const matches = result.dxScore === score.dxScore && result.comboState === score.comboState
-    && result.dx === score.acc.dx && result.classic === score.acc.classic;
+  const combo = (value: number) => getComboState(value) || t('score/ScorePage.NoCombo');
+  const differences = [
+    accuracyDifference('DX', score.acc.dx, result.dx),
+    accuracyDifference('Classic', score.acc.classic, result.classic),
+    score.dxScore === result.dxScore ? null : {
+      label: t('score/ScorePage.DxScore'), original: score.dxScore, computed: result.dxScore,
+    },
+    score.comboState === result.comboState ? null : {
+      label: t('score/ScorePage.Combo'), original: combo(score.comboState), computed: combo(result.comboState),
+    },
+  ].filter(row => row !== null);
+  const matches = differences.length === 0;
   return (
-    <div className="score-note" role="status">
-      {matches ? <LuCircleCheck className="text-emerald-300" aria-hidden="true" /> : <LuInfo aria-hidden="true" />}
-      <div>
+    <div role="status">
+      <div className="score-note">
+        {matches ? <LuCircleCheck className="text-emerald-300" aria-hidden="true" /> : <LuInfo aria-hidden="true" />}
         <p className={matches ? 'font-medium text-emerald-200' : 'font-medium text-white/90'}>
           {matches ? t('score/ScorePage.ReplayMatched') : t('score/ScorePage.ReplayDiff')}
         </p>
-        {!matches && (
-          <p className="mt-1 tabular-nums">
-            {t('score/ScorePage.ReplayComputed', {
-              dx: result.dx.toFixed(4), classic: result.classic.toFixed(4), score: result.dxScore,
-            })}
-          </p>
-        )}
-        <p className="mt-1">{t('score/ScorePage.ReplayInputOnly')}</p>
       </div>
+      {!matches && (
+        <table className="score-replay-diff" aria-label={t('score/ScorePage.ReplayDiff')}>
+          {differences.map(({ label, original, computed }) => (
+            <tbody key={label}>
+              <tr>
+                <th scope="rowgroup" rowSpan={2}>{label}</th>
+                <th scope="row">{t('score/ScorePage.ReplayOriginal')}</th>
+                <td>{original}</td>
+              </tr>
+              <tr>
+                <th scope="row">{t('score/ScorePage.ReplayComputed')}</th>
+                <td>{computed}</td>
+              </tr>
+            </tbody>
+          ))}
+        </table>
+      )}
     </div>
   );
 }
@@ -100,25 +127,12 @@ const noteKinds = ['tap', 'hold', 'slide', 'touch', 'break'] as const;
 
 function ReplayBreakdown({ result }: { result: ReplayResult }) {
   const { t } = useTranslation();
-  const inputs = result.inputs.toLocaleString(getLocale());
-  const formatRate = (rate: number) => rate.toLocaleString(getLocale(), { maximumFractionDigits: 2 });
-  const sampling = result.observedRate !== null
-    ? t('score/ScorePage.ReplayObserved', { inputs, rate: formatRate(result.observedRate) })
-    : result.frameRate !== null
-      ? t('score/ScorePage.ReplayFixed', { inputs, rate: formatRate(result.frameRate) })
-      : t('score/ScorePage.ReplayEvents', { inputs });
   const rows = noteKinds.map(kind => result.byType[kind]);
   const total = (key: keyof typeof rows[number]) => rows.reduce((sum, counts) => sum + counts[key], 0);
   return (
     <details className="score-replay-breakdown">
       <summary>{t('score/ScorePage.ReplayBreakdown')}</summary>
       <table aria-label={t('score/ScorePage.ReplayBreakdown')}>
-        <caption className="text-left text-white/65 pb-2">
-          {sampling}
-          {result.frameRate != null && <> · {result.inputTimestampJudge
-            ? t('score/ScorePage.TimingPress')
-            : t('score/ScorePage.TimingFrame')}</>}
-        </caption>
         <thead>
           <tr>
             <th scope="col" />
@@ -244,7 +258,7 @@ function ScoreContent({ score }: { score: ScoreDetails }) {
         </div>
         {replay && (
           <>
-            <ScoreReplay {...replay} cover={coverSrc} onCoverError={onError} onResult={setResult} />
+            <ScoreReplay {...replay} cover={coverSrc} onCoverError={onError} result={result} onResult={setResult} />
             <div className="score-play-stats">
               <ScoreMetrics score={score} />
               <ReplayComparison score={score} result={result} />

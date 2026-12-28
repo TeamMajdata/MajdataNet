@@ -79,6 +79,36 @@
 .score-play-stats .score-metrics { grid-template-columns: 1fr; gap: 0; }
 .score-play-stats .score-metrics > div { padding-bottom: 1rem; border-bottom: 1px solid rgb(255 255 255 / 10%); margin-bottom: 1rem; }
 .score-play-stats .score-metrics > div:first-child dd { font-size: 2.125rem; }
+.score-replay-bar, .score-replay-meta, .score-replay-meta > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.score-replay-bar {
+  justify-content: space-between;
+  gap: .625rem 1.25rem;
+  margin-top: .75rem;
+  color: rgb(255 255 255 / 70%);
+  font-size: .75rem;
+}
+.score-replay-meta { gap: .5rem 1rem; }
+.score-replay-meta > div { gap: .375rem; }
+.score-replay-meta dd { color: #f5f7fc; font-weight: 500; font-variant-numeric: tabular-nums; }
+.score-replay-diff {
+  width: 100%;
+  margin-top: .5rem;
+  font-size: .75rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.score-replay-diff tbody + tbody { border-top: 1px solid rgb(255 255 255 / 10%); }
+.score-replay-diff th { color: rgb(255 255 255 / 70%); font-weight: 500; text-align: left; white-space: nowrap; }
+.score-replay-diff th[scope=rowgroup] { color: white; padding-right: .5rem; }
+.score-replay-diff :is(th, td) { padding-block: .125rem; }
+.score-replay-diff tr:first-child > * { padding-top: .375rem; }
+.score-replay-diff tr:last-child > * { padding-bottom: .375rem; }
+.score-replay-diff tr:last-child td { color: #bae6fd; }
 .score-replay-breakdown { margin-top: .75rem; font-size: .8125rem; font-variant-numeric: tabular-nums; }
 .score-replay-breakdown summary { cursor: pointer; color: #bae6fd; padding-block: .25rem; }
 .score-replay-breakdown summary:focus-visible { outline: 2px solid #93c5fd; outline-offset: 3px; }
@@ -126,6 +156,9 @@
   .score-metrics dd, .score-play-stats .score-metrics > div:first-child dd { font-size: clamp(1.125rem, 5.5vw, 1.5rem); }
   .score-play-stats .score-metrics > div { border-bottom: 0; margin: 0; padding: 0; }
   .score-play-stats .score-note { border-top: 1px solid rgb(255 255 255 / 12%); margin-top: 1rem; padding-top: .875rem; }
+  .score-replay-bar { margin-inline: .125rem; }
+  .score-replay-meta { width: 100%; justify-content: space-between; }
+  .score-replay-meta > div { flex-direction: column; align-items: flex-start; gap: .125rem; }
   .score-playback { gap: .75rem; }
   .score-stage { aspect-ratio: auto; height: calc(100vw - 1.5rem + 4.25rem); max-height: max(19rem, 78svh); }
 }
