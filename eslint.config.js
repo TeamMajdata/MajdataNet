@@ -20,9 +20,4 @@ export default defineConfig([
       globals: globals.browser,
     },
   },
-  {
-    // MajView 的测试由上游仓库维护，未使用的变量仅在该测试目录告警。
-    files: ['packages/majview/test/**/*.{ts,tsx}'],
-    rules: { '@typescript-eslint/no-unused-vars': 'warn' },
-  },
 ])

@@ -25,10 +25,10 @@
     },
 
     /* Linting */
-    // @majdata/majview 的回放代码由 Vite 转译构造函数参数属性，应用不启用 erasableSyntaxOnly。
     "strict": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
+    "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true
   },
