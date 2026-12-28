@@ -11,6 +11,7 @@
 - `modifications` 按更新顺序排列，每项为 `{ play_record_id, type, hasRecord }`。按位判断 `type`，1 为 DX 达成率，2 为 Classic 达成率，4 为 DX 分数，8 为连击状态，16 为首次记录。迁移后可能没有首次标志或整个数组为空。历史列表按页查当前 6 条的单次详情，校验玩家和难度哈希，未选中回放时不下载输入。
 - `GET /api/maiscore/{scoreId}/record` 仅接受单次成绩 ID。MajView 使用 `/api3/api` 前缀，校验响应中的 `play_record_id` 并读取 `playback_record`。数据缺失、版本不支持或帧序列无效时显示错误并允许重试，回放失败不会切换到自动演奏。
 - 两个成绩提交接口均可在顶层附加 `playback_record`，类型复用 `@majdata/majview/replay` 的 `PlaybackRecord`。省略或传 `null` 时只提交成绩。录制对象使用蛇形字段名，包含整局版本 `version: 1`、判定设置 `settings`、逐帧时钟 `frames` 和输入事件 `records`。
+- `settings.spawn_leads` 按谱面 HS 记录加载时计算的入池提前量，同一倍率共享一项。`pool_capacities` 仅在音符池容量偏离桌面默认值时提供，`unfold_slides` 标记关闭滑轨折叠的情况。这些设置决定同一帧内的输入处理顺序。
 - 每个判定帧包含独立的 `time` 和 `delta`，单位为秒。输入按 `frame_index` 和同帧内的处理顺序排列。每条事件包含 `input_id` 和 `state`，其中 0 表示松开、1 表示点击、2 表示保持按住且不触发点击。仅点击可有映射时刻 `press_time`。当 `settings.input_timestamp_judge` 为 `false` 或点击没有映射时刻时，玩家的点击使用处理帧时间判定。
 
 | 返回位置 | 前端类型 | `userAgent` 的来源 |

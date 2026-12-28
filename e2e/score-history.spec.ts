@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { chart, replay } from '../packages/majview/example/replay';
+import gameReplay from '../packages/majview/test/fixtures/replay/game-playback.json' with { type: 'json' };
 import en from '../src/locales/en.json' with { type: 'json' };
 import zh from '../src/locales/zh.json' with { type: 'json' };
 
@@ -169,6 +170,34 @@ for (const size of ['desktop', 'mobile']) {
     await expect(board).toHaveCount(0);
   });
 
+  test(`${size}: plays the three-note MajdataPlay SDK recording on its captured clock`, async ({ page }) => {
+    const requests = await mockScores(page, language);
+    // PlaybackRecordingTests drives one device sequence twice. The two
+    // recordings differ only in the game's timestamp judgment flag.
+    const mapped = size === 'desktop';
+    const capture = gameReplay.playback_record;
+    const score = mapped
+      ? { acc: { dx: 101, classic: 102.5 }, dxScore: 9, comboState: 4 }
+      : { acc: { dx: 98.5, classic: 100 }, dxScore: 7, comboState: 2 };
+    await page.route('**/maiscore/by-id/' + recorded.id, route => route.fulfill({ json: { ...recorded, ...score } }));
+    await page.route('**' + recordUrl, route => route.fulfill({ json: {
+      play_record_id: recorded.id,
+      playback_record: { ...capture, settings: { ...capture.settings, input_timestamp_judge: mapped } },
+    } }));
+    await page.route('**/maichart/' + original.id + '/chart', route => route.fulfill({
+      contentType: 'text/plain', body: '&first=0\n&inote_4=(120){4},,1,2h[4:2],,,3b,,E',
+    }));
+    await page.goto('/score?id=' + recorded.id);
+    await expect(page.locator('.score-replay-meta dd')).toHaveText(['65', '6', mapped ? labels.TimingPress : labels.TimingFrame]);
+    await expect(page.getByText(labels.ReplayMatched)).toBeVisible();
+    const seek = page.locator('.majview-controls input[type="range"]');
+    await expect(seek).toBeEnabled();
+    await seek.press('End');
+    await expect(page.locator('.majview-counter-top')).toContainText('3/3');
+    await expect(page.locator('.majview-counter-top')).toContainText('DX Score' + score.dxScore);
+    expect(requests).toEqual([recordUrl]);
+  });
+
   test(`${size}: published Tap counts cannot change a replay computed from chart and IO`, async ({ page }) => {
     const requests = await mockScores(page, language);
     // Press times are exact, but the recorded mode uses delivery frames 20 ms late.
@@ -274,12 +303,17 @@ test('desktop: personal scores use the best ID and leave the song link intact', 
   await scores.getByRole('menuitemradio', { name: labels.SortByDxScore }).click();
   await scores.getByRole('button', { name: en['shared/Pager'].Next }).click();
   await expect(page).toHaveURL('/user/scores?sort=dxScore&page=2');
+  await expect(scores.getByRole('spinbutton')).toHaveValue('2');
   await expect(scores.getByRole('link', { name: song.title, exact: true })).toHaveAttribute('href', '/song?id=' + song.id);
-  await scores.getByRole('link', { name: en['score/ScorePage'].History }).click();
+  const history = scores.getByRole('link', { name: en['score/ScorePage'].History });
+  await expect(history).toHaveCount(1);
+  await expect(history).toHaveAttribute('href', '/score?id=' + best.id);
+  await history.click();
   await expect(page).toHaveURL('/score?id=' + best.id);
   await expect(page.getByRole('region', { name: en['score/ScorePage'].HistoryRecords })).toBeVisible();
   await page.getByRole('button', { name: en['score/ScorePage'].Back, exact: true }).click();
   await expect(page).toHaveURL('/user/scores?sort=dxScore&page=2');
+  await expect(scores.getByRole('spinbutton')).toHaveValue('2');
   await expect(scores.getByRole('link', { name: song.title, exact: true })).toBeVisible();
   expect(records).toEqual([]);
 });
@@ -307,6 +341,12 @@ for (const [scenario, reason, response] of [
   } }],
   ['missing frames', 'ReplayInvalid', { json: {
     play_record_id: recorded.id, playback_record: { ...replay.playback_record, frames: [] },
+  } }],
+  ['invalid note admission', 'ReplayInvalid', { json: {
+    play_record_id: recorded.id,
+    playback_record: {
+      ...replay.playback_record, settings: { ...replay.playback_record.settings, spawn_leads: [{ hs: 1, slide_sec: 1 }] },
+    },
   } }],
   ['missing replay', 'ReplayMissing', { status: 404 }],
 ] as const) {
