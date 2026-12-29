@@ -5,7 +5,7 @@ import { toggleDownloadManager, useDownloadManager } from '@/utils/downloadManag
 import { FLOATING_BUTTON_CLASS, FLOATING_BUTTON_HOVER, FLOATING_BUTTON_TAP } from '@/components/layout/floatingButtonStyles';
 
 /**
- * 下载管理器入口：贴在右侧「回到顶部」上方。
+ * 下载管理器入口：固定在右下角，返回顶部按钮的显隐不影响下载动画落点。
  * 有任务在下载时图标转圈，角标是任务数；有失败任务时角标变红。
  */
 export default function DownloadManagerButton() {
@@ -21,10 +21,11 @@ export default function DownloadManagerButton() {
       // 飞入动画靠这个标记找到落点
       data-download-manager-anchor=""
       aria-label={t('shared/DownloadManager.Open')}
+      title={t('shared/DownloadManager.Open')}
       aria-haspopup="dialog"
       aria-expanded={open}
       onClick={toggleDownloadManager}
-      className={`${FLOATING_BUTTON_CLASS} select-none`}
+      className={FLOATING_BUTTON_CLASS}
       whileHover={FLOATING_BUTTON_HOVER}
       whileTap={FLOATING_BUTTON_TAP}
       transition={{ duration: 0.3, ease: [0.4, 0, 0.2, 1] }}

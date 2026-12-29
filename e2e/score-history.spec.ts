@@ -115,6 +115,38 @@ for (const size of ['desktop', 'mobile']) {
   const labels = dictionary['score/ScorePage'];
   const viewer = dictionary['song/MajView'];
 
+  test(`${size}: score actions stay on the right and back-to-top only appears after scrolling`, async ({ page }) => {
+    await mockScores(page, language);
+    // Exercise the narrower layout where score actions previously sat below the content.
+    await page.setViewportSize(size === 'desktop' ? { width: 1000, height: 760 } : { width: 360, height: 720 });
+    await page.goto('/score?id=' + recorded.id);
+    await expect(page.locator('.majview-board canvas')).toBeVisible();
+    await expect(page.locator('.score-judgements table')).toBeVisible();
+    const download = page.getByRole('button', { name: dictionary['shared/DownloadManager'].Open, exact: true });
+    const back = page.getByRole('button', { name: dictionary['shared/PageLayout'].BackToTop });
+    await expect(download).toBeInViewport();
+    await expect(back).toHaveCount(0);
+    const position = (await download.boundingBox())!;
+    expect(position.x).toBeGreaterThan(page.viewportSize()!.width - 85);
+    const fullscreen = page.getByRole('button', { name: viewer.Fullscreen, exact: true });
+    const controls = (await fullscreen.boundingBox())!;
+    expect(controls.x + controls.width).toBeLessThan(position.x);
+    await page.evaluate(() => window.scrollTo(0, 200));
+    await expect(back).toBeInViewport();
+    expect(await download.boundingBox()).toEqual(position);
+    expect((await back.boundingBox())!.x).toBe(position.x);
+    await download.press('Space');
+    const dialog = page.getByRole('dialog', { name: dictionary['shared/DownloadManager'].Title });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: dictionary['shared/DownloadManager'].Close }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole('button', { name: viewer.Play, exact: true })).toBeVisible();
+    await back.click();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+    await expect(back).toHaveCount(0);
+    await expect(download).toBeInViewport();
+  });
+
   test(`${size}: leaderboard → best history → individual replay uses the original level`, async ({ page }) => {
     const records = await mockScores(page, language);
     await page.goto(`/song?id=${song.id}&level=4&tab=scores`);

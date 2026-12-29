@@ -722,6 +722,7 @@
     "UserRankingTitle": "Top grinders"
   },
   "shared/PageLayout": {
+    "BackToTop": "Back to top",
     "FooterCommunity": "Thanks to all chart creators for their support",
     "FooterCopyright": "© Majdata.Net · Open-source chart sharing platform",
     "MiniGame": "Mini game",

@@ -105,8 +105,8 @@ export default function ScoreHistory({ score }: { score: BestScoreDetails }) {
   const { visible, count, replaysOnly, toggleReplays, pagination } = useScoreList('history', score.modifications, section);
 
   return (
-    <section ref={section} aria-labelledby="score-history-title" className="scroll-mt-20">
-      <div className="mb-3 flex items-center flex-wrap gap-x-2 gap-y-1">
+    <section ref={section} aria-labelledby="score-history-title" className="score-history scroll-mt-20">
+      <div className="score-history-heading mb-3 flex items-center flex-wrap gap-x-2 gap-y-1">
         <div className="flex items-center gap-2">
           <h2 id="score-history-title" className="m-0 font-semibold text-base! text-left!">{t('score/ScorePage.HistoryRecords')}</h2>
           <span className="rounded-md bg-white/[0.08] px-1.5 text-white/70 text-xs leading-5 tabular-nums">
@@ -126,7 +126,7 @@ export default function ScoreHistory({ score }: { score: BestScoreDetails }) {
       </div>
       {visible.length ? (
         <div className={`${CARD_SURFACE_CLASS} border border-white/10 bg-slate-900/65 overflow-hidden`}>
-          <div aria-hidden="true" className={`hidden md:grid py-3 bg-white/[0.035] border-b border-white/[0.07] text-xs text-white/60 ${ROW}`}>
+          <div aria-hidden="true" className={`score-history-columns hidden md:grid py-3 bg-white/[0.035] border-b border-white/[0.07] text-xs text-white/60 ${ROW}`}>
             <span>{t('score/ScorePage.PlayedAt')}</span>
             <div className={METRICS}>
               {COLUMNS.map(({ label }) => <span key={label} className="-translate-x-2">{t(label)}</span>)}
