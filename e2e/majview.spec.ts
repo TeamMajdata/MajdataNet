@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import atlas from '../packages/majview/skin/atlas.json' with { type: 'json' };
 import en from '../src/locales/en.json' with { type: 'json' };
 import zh from '../src/locales/zh.json' with { type: 'json' };
 
@@ -22,6 +23,11 @@ for (const size of ['desktop', 'mobile']) {
     const mobile = size === 'mobile';
     const labels = (mobile ? zh : en)['song/MajView'];
     let charts = 0;
+    const sheets = new Set<string>();
+    page.on('response', response => {
+      const { pathname } = new URL(response.url());
+      if (response.ok() && pathname.startsWith('/majview/skin/atlas-')) sheets.add(pathname);
+    });
     await page.addInitScript(language => localStorage.setItem('languageChoice', language), mobile ? 'zh' : 'en');
     await page.route('**/*', route => {
       const { hostname, pathname } = new URL(route.request().url());
@@ -47,6 +53,8 @@ for (const size of ['desktop', 'mobile']) {
     const play = player.getByRole('button', { name: labels.Play, exact: true });
     await expect(player.locator('.majview-board canvas')).toBeVisible();
     await expect(play).toBeEnabled();
+    await expect.poll(() => sheets.size).toBe(atlas.pages);
+    for (let i = 0; i < atlas.pages; i++) expect(sheets.has(`/majview/skin/atlas-${i}.webp`)).toBe(true);
     await player.getByRole('button', { name: labels.Speed + ' 1×' }).click();
     await player.getByRole('menuitemradio', { name: '1.5×' }).click();
     await expect(player.getByRole('button', { name: labels.Speed + ' 1.5×' })).toBeVisible();

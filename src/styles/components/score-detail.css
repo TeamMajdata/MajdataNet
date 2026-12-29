@@ -83,21 +83,15 @@
   padding-top: var(--stat-gap);
 }
 .score-play-stats .score-metrics > div:first-child dd { font-size: 2.125rem; }
-.score-replay-bar, .score-replay-meta, .score-replay-meta > div {
+.score-replay-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-}
-.score-replay-bar {
-  justify-content: space-between;
-  gap: .625rem 1.25rem;
+  gap: .75rem;
   margin-top: .75rem;
   color: rgb(255 255 255 / 70%);
   font-size: .75rem;
 }
-.score-replay-meta { gap: .5rem 1rem; }
-.score-replay-meta > div { gap: .375rem; }
-.score-replay-meta dd { color: #f5f7fc; font-weight: 500; font-variant-numeric: tabular-nums; }
 .score-replay-diff {
   width: 100%;
   margin-top: .5rem;
@@ -149,8 +143,6 @@
   .score-summary .score-metrics > div + div { border-left: none; padding: 0; }
   .score-metrics dd, .score-play-stats .score-metrics > div:first-child dd { font-size: clamp(1.125rem, 5.5vw, 1.5rem); }
   .score-replay-bar { margin-inline: .125rem; }
-  .score-replay-meta { width: 100%; justify-content: space-between; }
-  .score-replay-meta > div { flex-direction: column; align-items: flex-start; gap: .125rem; }
   .score-playback { gap: .75rem; }
   .score-stage { aspect-ratio: auto; height: calc(100vw - 1.5rem + 4.25rem); max-height: max(19rem, 78svh); }
 }
@@ -195,7 +187,8 @@
 .score-judgements :is(th, td):last-child { padding-right: 1.25rem; }
 .score-judgements thead { background: rgb(255 255 255 / 4%); font-size: .8125rem; color: rgb(255 255 255 / 72%); }
 .score-judgements abbr { text-decoration: none; }
-.score-judgements .grade-critical, .score-judgements .grade-perfect { color: #ffdc77; }
+.score-judgements .grade-critical { color: #ffdc77; }
+.score-judgements .grade-perfect { color: #ff9138; }
 .score-judgements .grade-great { color: #f9a8d4; }
 .score-judgements .grade-good { color: #86efac; }
 .score-judgements .grade-miss, .score-judgements .is-zero { color: #96a4ba; }
@@ -309,6 +302,7 @@
   .score-grade-detail dl > div { gap: .25rem; }
 }
 @media (width <= 22rem) {
+  .score-scatter-legend { gap: 0; }
   .score-scatter-scroll { font-size: .625rem; }
   .score-stage .majview:not(:fullscreen) .majview-controls > div { gap: 0; }
   .score-stage .majview:not(:fullscreen) .majview-controls > div > button { width: 1.875rem; }

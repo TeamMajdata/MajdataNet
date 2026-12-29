@@ -1,0 +1,8 @@
+/* 触屏保留入口。桌面端隐藏时让封面接收点击，仍允许用 Tab 聚焦链接。 */
+@media (hover: hover) and (pointer: fine) {
+  .score-card-action { transition-property: background-color, opacity; }
+  .score-card:not(:hover):not(:focus-within) .score-card-action {
+    opacity: 0;
+    pointer-events: none;
+  }
+}

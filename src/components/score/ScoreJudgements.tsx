@@ -21,12 +21,8 @@ const bands = [
   ['miss', 'Miss', 'MS'],
 ] as const;
 
-type Band = typeof bands[number][0];
-const scatterGroups: { label: string; bands: Band[] }[] = [
-  { label: 'Critical / Perfect', bands: ['critical', 'perfect'] },
-  { label: 'Great', bands: ['great'] },
-  { label: 'Good', bands: ['good'] },
-];
+const scatterBands = bands.filter(([key]) => key !== 'miss');
+type ScatterBand = typeof scatterBands[number][0];
 
 const timingGrades = [
   ['Perfect 2nd', 'fastPerfect2nd', 'latePerfect2nd'],
@@ -145,7 +141,7 @@ export default function ScoreJudgements({ score, result }: {
   const { t } = useTranslation();
   const recorded = useMemo(() => recordedJudgements(score.detail), [score.detail]);
   const [view, setView] = useState<View>('details');
-  const [hiddenBands, setHiddenBands] = useState<Band[]>([]);
+  const [hiddenBands, setHiddenBands] = useState<ScatterBand[]>([]);
   const [source, setSource] = useState<Source>();
   const [expanded, setExpanded] = useState<Kind | null>(null);
   const active = result ? source ?? (recorded ? 'recorded' : 'computed') : 'recorded';
@@ -181,12 +177,12 @@ export default function ScoreJudgements({ score, result }: {
         )}
         {result && view === 'scatter' && result.timing.points.length > 0 && (
           <div className="score-scatter-legend">
-            {scatterGroups.map(({ label, bands: group }) => (
+            {scatterBands.map(([key, label]) => (
               <button
-                key={group[0]} type="button" className={'grade-' + group[0]}
-                aria-pressed={!hiddenBands.includes(group[0])}
-                onClick={() => setHiddenBands(hidden => hidden.includes(group[0])
-                  ? hidden.filter(band => !group.includes(band)) : [...hidden, ...group])}
+                key={key} type="button" className={'grade-' + key}
+                aria-pressed={!hiddenBands.includes(key)}
+                onClick={() => setHiddenBands(hidden => hidden.includes(key)
+                  ? hidden.filter(band => band !== key) : [...hidden, key])}
               >
                 {label}
               </button>

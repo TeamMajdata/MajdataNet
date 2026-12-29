@@ -24,7 +24,7 @@ export default function ScoreLink({ id, action, subject, placement }: ScoreLinkP
   const { Icon, label, short } = ACTIONS[action];
   const title = t(label);
   const style = placement === 'cover'
-    ? `absolute bottom-1.5 left-1.5 px-2 border border-white/20 backdrop-blur-sm ${action === 'replay' ? 'bg-blue-600/95 hover:bg-blue-500 text-white' : 'bg-slate-950/80 hover:bg-slate-800 text-sky-100'}`
+    ? `score-card-action absolute bottom-1.5 left-1.5 px-2 border border-white/20 backdrop-blur-sm ${action === 'replay' ? 'bg-blue-600/95 hover:bg-blue-500 text-white' : 'bg-slate-950/80 hover:bg-slate-800 text-sky-100'}`
     : 'min-w-8 bg-sky-400/10 hover:bg-sky-400/20 text-sky-200 hover:text-white';
 
   return (
