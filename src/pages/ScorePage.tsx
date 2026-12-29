@@ -9,6 +9,7 @@ import type { ReplayResult } from '@majdata/majview';
 import { defaultCover } from '@majdata/majview/skin';
 import PageLayout from '@/components/layout/PageLayout';
 import ScoreHistory from '@/components/score/ScoreHistory';
+import ScoreJudgements from '@/components/score/ScoreJudgements';
 import ScoreReplay from '@/components/score/ScoreReplay';
 import { LEVEL_BG_CLASS } from '@/components/score/levelColors';
 import SectionLoading from '@/components/ui/SectionLoading';
@@ -123,45 +124,6 @@ function ReplayComparison({ score, result }: { score: ScoreDetails; result?: Rep
   );
 }
 
-const noteKinds = ['tap', 'hold', 'slide', 'touch', 'break'] as const;
-
-function ReplayBreakdown({ result }: { result: ReplayResult }) {
-  const { t } = useTranslation();
-  const rows = noteKinds.map(kind => result.byType[kind]);
-  const total = (key: keyof typeof rows[number]) => rows.reduce((sum, counts) => sum + counts[key], 0);
-  return (
-    <details className="score-replay-breakdown">
-      <summary>{t('score/ScorePage.ReplayBreakdown')}</summary>
-      <table aria-label={t('score/ScorePage.ReplayBreakdown')}>
-        <thead>
-          <tr>
-            <th scope="col" />
-            <th scope="col" title="Critical Perfect">CP</th>
-            <th scope="col" title="Perfect">P</th>
-            <th scope="col" title="Great">GR</th>
-            <th scope="col" title="Good">GD</th>
-            <th scope="col" title="Miss">MS</th>
-            <th scope="col" title={t('score/ScorePage.DxScore')}>DX</th>
-          </tr>
-        </thead>
-        <tbody>
-          {noteKinds.map(kind => {
-            const row = result.byType[kind];
-            return (
-              <tr key={kind}>
-                <th scope="row">{kind[0].toUpperCase() + kind.slice(1)}</th>
-                <td>{row.critical}</td><td>{row.perfect}</td><td>{row.great}</td>
-                <td>{row.good}</td><td>{row.miss}</td><td>{row.dxScore}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-      <p>{total('critical')} × 3 + {total('perfect')} × 2 + {total('great')} = <strong>{result.dxScore}</strong></p>
-    </details>
-  );
-}
-
 function BackButton() {
   const { t } = useTranslation();
   const { state } = useLocation();
@@ -262,7 +224,6 @@ function ScoreContent({ score }: { score: ScoreDetails }) {
             <div className="score-play-stats">
               <ScoreMetrics score={score} />
               <ReplayComparison score={score} result={result} />
-              {result && <ReplayBreakdown result={result} />}
             </div>
           </>
         )}
@@ -282,6 +243,7 @@ function ScoreContent({ score }: { score: ScoreDetails }) {
             : matched ? t('score/ScorePage.MissingMedia') : t('score/ScorePage.LevelMismatch')}
         </p>
       ) : null}
+      {!score.modifications && <ScoreJudgements score={score} result={replay ? result : undefined} />}
     </>
   );
 }
