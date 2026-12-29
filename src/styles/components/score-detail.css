@@ -187,7 +187,8 @@
 .score-judgements :is(th, td):last-child { padding-right: 1.25rem; }
 .score-judgements thead { background: rgb(255 255 255 / 4%); font-size: .8125rem; color: rgb(255 255 255 / 72%); }
 .score-judgements abbr { text-decoration: none; }
-.score-judgements .grade-critical, .score-judgements .grade-perfect { color: #ffdc77; }
+.score-judgements .grade-critical { color: #ffdc77; }
+.score-judgements .grade-perfect { color: #ff9138; }
 .score-judgements .grade-great { color: #f9a8d4; }
 .score-judgements .grade-good { color: #86efac; }
 .score-judgements .grade-miss, .score-judgements .is-zero { color: #96a4ba; }
@@ -212,7 +213,6 @@
 .score-dx-formula > span:first-child { color: rgb(255 255 255 / 65%); font-size: .8125rem; }
 .score-dx-formula strong { font-size: 1.125rem; }
 .score-scatter-legend { display: flex; flex-wrap: wrap; gap: .25rem; font-size: .8125rem; }
-.score-scatter-legend .grade-perfect, .score-scatter .grade-perfect { color: #ff9138; }
 .score-scatter-legend button {
   display: flex;
   align-items: center;

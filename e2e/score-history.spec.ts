@@ -284,10 +284,11 @@ for (const size of ['desktop', 'mobile']) {
     const legend = panel.locator('.score-scatter-legend button');
     await expect(legend).toHaveText(['Critical', 'Perfect', 'Great', 'Good']);
     expect(await legend.evaluateAll(buttons => new Set(buttons.map(button => button.getBoundingClientRect().top)).size)).toBe(1);
-    const [critical, , great, good] = colors;
+    const [critical, perfect, great, good] = colors;
     expect(critical).toBe('rgb(255, 220, 119)');
+    expect(perfect).toBe('rgb(255, 145, 56)');
     expect(await legend.evaluateAll(labels => labels.map(label => getComputedStyle(label).color)))
-      .toEqual([critical, 'rgb(255, 145, 56)', great, good]);
+      .toEqual([critical, perfect, great, good]);
     expect(await hits.evaluateAll(dots => dots.map(dot => getComputedStyle(dot).fill)))
       .toEqual([critical, critical, great, critical, critical, critical, good]);
     await expect(panel.locator('figcaption')).toHaveText('Δ (ms)');
