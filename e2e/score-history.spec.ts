@@ -131,6 +131,12 @@ for (const size of ['desktop', 'mobile']) {
     const fullscreen = page.getByRole('button', { name: viewer.Fullscreen, exact: true });
     const controls = (await fullscreen.boundingBox())!;
     expect(controls.x + controls.width).toBeLessThan(position.x);
+    const dxRight = await page.locator('.score-judgements tfoot td:last-child').evaluate(cell => {
+      const range = document.createRange();
+      range.selectNodeContents(cell);
+      return range.getBoundingClientRect().right;
+    });
+    expect(dxRight).toBeLessThan(position.x);
     await page.evaluate(() => window.scrollTo(0, 200));
     await expect(back).toBeInViewport();
     expect(await download.boundingBox()).toEqual(position);

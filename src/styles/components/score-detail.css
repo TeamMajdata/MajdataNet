@@ -211,7 +211,6 @@
   .score-judgements :is(th, td) { padding: .75rem .5rem; font-size: .8125rem; }
   .score-judgements thead th { font-size: .75rem; }
   .score-judgements th:first-child { padding-left: .875rem; }
-  .score-judgements :is(th, td):last-child { padding-right: .875rem; }
 }
 @media (width < 40rem) {
   .score-judgements { margin-top: .875rem; }
@@ -220,7 +219,6 @@
   .score-judgements [role=tab] { padding-inline: .625rem; font-size: .8125rem; }
   .score-judgements :is(th, td) { padding: .75rem .25rem; font-size: .75rem; }
   .score-judgements th:first-child { padding-left: .625rem; }
-  .score-judgements :is(th, td):last-child { padding-right: .625rem; }
   .score-note-row button { gap: .125rem; }
   .score-note-row svg { width: .875rem; height: .875rem; }
   .score-judgements .score-grade-cell:last-child { padding: .875rem .75rem; }
@@ -232,12 +230,15 @@
   .score-dx-formula { padding: .75rem .875rem; font-size: .8125rem; gap: .375rem; }
 }
 
-/* 右侧留白不足时为悬浮按钮让出操作区，判定盘和表格仍然用满宽度。 */
+/* 右侧留白不足时为悬浮按钮保留空间，避免挡住操作按钮和 DX 分数。 */
 @media (width <= 77rem) {
   .score-page { --action-space: calc(3rem + env(safe-area-inset-right)); }
-  .score-judgements > header, .score-dx-formula, .score-history-heading, .score-history-columns, .score-history ol > li {
+  .score-judgements > header, .score-dx-formula,
+  .score-judgements :is(th, td, .score-grade-cell):last-child,
+  .score-history-heading, .score-history-columns, .score-history ol > li {
     padding-right: var(--action-space);
   }
+  .score-grade-detail { white-space: normal; text-align: left; }
 }
 @media (48rem <= width <= 77rem) {
   .score-page { --action-space: calc(4rem + env(safe-area-inset-right)); }
@@ -247,8 +248,16 @@
     padding-right: var(--action-space);
   }
 }
+@media (width < 24rem) {
+  .score-judgements :is(th, td) { padding-inline: .1875rem; }
+  .score-grade-detail dl:last-child { padding-left: 0; border-left: 0; }
+  .score-grade-detail dl > div { gap: .25rem; }
+}
 @media (width <= 22rem) {
   .score-stage .majview:not(:fullscreen) .majview-controls > div { gap: 0; }
   .score-stage .majview:not(:fullscreen) .majview-controls > div > button { width: 1.875rem; }
+  .score-judgements :is(th, td) { padding-inline: .125rem; }
+  .score-judgements th:first-child { padding-left: .5rem; }
+  .score-grade-detail { font-size: .6875rem; }
   .score-dx-formula { justify-content: flex-start; }
 }
