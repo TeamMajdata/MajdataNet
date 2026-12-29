@@ -115,7 +115,7 @@ for (const size of ['desktop', 'mobile']) {
   const labels = dictionary['score/ScorePage'];
   const viewer = dictionary['song/MajView'];
 
-  test(`${size}: score actions stay on the right and back-to-top only appears after scrolling`, async ({ page }) => {
+  test(`${size}: score actions stay in the bottom-right viewport corner and back-to-top only appears after scrolling`, async ({ page }) => {
     await mockScores(page, language);
     // Exercise the narrower layout where score actions previously sat below the content.
     await page.setViewportSize(size === 'desktop' ? { width: 1000, height: 760 } : { width: 360, height: 720 });
@@ -126,8 +126,17 @@ for (const size of ['desktop', 'mobile']) {
     const back = page.getByRole('button', { name: dictionary['shared/PageLayout'].BackToTop });
     await expect(download).toBeInViewport();
     await expect(back).toHaveCount(0);
-    const position = (await download.boundingBox())!;
-    expect(position.x).toBeGreaterThan(page.viewportSize()!.width - 85);
+    // A full-page screenshot includes content below the viewport. Measure both
+    // insets against the actual window, even when the document is much taller.
+    const expectCorner = async () => {
+      const { width, height } = page.viewportSize()!;
+      const inset = size === 'desktop' ? 24 : 12;
+      const rect = (await download.boundingBox())!;
+      expect(width - rect.x - rect.width).toBe(inset);
+      expect(height - rect.y - rect.height).toBe(inset);
+      return rect;
+    };
+    const position = await expectCorner();
     const fullscreen = page.getByRole('button', { name: viewer.Fullscreen, exact: true });
     const controls = (await fullscreen.boundingBox())!;
     expect(controls.x + controls.width).toBeLessThan(position.x);
@@ -140,7 +149,9 @@ for (const size of ['desktop', 'mobile']) {
     await page.evaluate(() => window.scrollTo(0, 200));
     await expect(back).toBeInViewport();
     expect(await download.boundingBox()).toEqual(position);
-    expect((await back.boundingBox())!.x).toBe(position.x);
+    const arrow = (await back.boundingBox())!;
+    expect(arrow.x).toBe(position.x);
+    expect(arrow.y + arrow.height).toBeLessThan(position.y);
     await download.press('Space');
     const dialog = page.getByRole('dialog', { name: dictionary['shared/DownloadManager'].Title });
     await expect(dialog).toBeVisible();
@@ -151,6 +162,12 @@ for (const size of ['desktop', 'mobile']) {
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
     await expect(back).toHaveCount(0);
     await expect(download).toBeInViewport();
+    if (size === 'desktop') {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await expect(back).toBeInViewport();
+      await expectCorner();
+    }
   });
 
   test(`${size}: leaderboard → best history → individual replay uses the original level`, async ({ page }) => {
