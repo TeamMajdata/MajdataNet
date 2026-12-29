@@ -116,6 +116,10 @@ it('keeps the recorded and recalculated counts separate while switching and reco
   const result: ReplayResult = {
     ...score.acc, dxScore: 1904, comboState: 2, frames: 5, inputs: 2, inputTimestampJudge: true,
     ...recordedJudgements({ tap: { perfect: 634, fastPerfect2nd: 1 } })!,
+    timing: { start: -35, end: 65, points: [
+      { time: -35, deltaMs: -150, band: 'good' }, { time: 0, deltaMs: 0, band: 'great' },
+      { time: 15, deltaMs: 33, band: 'perfect' }, { time: 65, deltaMs: 150, band: 'critical' },
+    ] },
   };
   act(() => onResult(result));
   expect(page.querySelector('.score-play-stats details')).toBeNull();
@@ -125,11 +129,60 @@ it('keeps the recorded and recalculated counts separate while switching and reco
   expect(panel.textContent).toContain('634 × 3 + 1 × 2 + 0 = 1904');
   expect(panel.textContent).toContain('Fast Perfect 2nd1');
   expect(page.querySelector('.score-metrics')?.textContent).toContain('1905');
+  await click(button('散点图', panel));
+  expect(panel.querySelector('table')).toBeNull();
+  expect(panel.querySelectorAll('[role=tablist]')).toHaveLength(1);
+  const plot = panel.querySelector('svg[role=img]')!;
+  expect(panel.querySelector('figcaption')?.textContent).toBe('Δ (ms)');
+  expect([...panel.querySelectorAll('.score-scatter-legend button')].map(item => item.textContent))
+    .toEqual(['Critical / Perfect', 'Great', 'Good']);
+  expect([...plot.querySelectorAll('text')].map(label => label.textContent)).toEqual(['-00:30', '00:00', '00:30', '01:00']);
+  expect(plot.querySelector('g.is-origin line')?.getAttribute('x1')).toBe('35%');
+  const labels = [...panel.querySelectorAll('.score-scatter-grid > svg text')];
+  expect(labels.map(label => label.textContent)).toEqual(['+150', '+100', '+50', '+33', '+16', '0', '-16', '-33', '-50', '-100', '-150']);
+  expect(labels.map(label => label.getAttribute('y'))).toEqual([...plot.querySelectorAll(':scope > line')].map(line => line.getAttribute('y1')));
+  const dots = [...plot.querySelectorAll('circle')];
+  // A dropped Hold can have a zero head delta. A late EX can still be Critical.
+  expect(dots.map(dot => dot.getAttribute('class'))).toEqual(['grade-good', 'grade-great', 'grade-perfect', 'grade-critical']);
+  expect(dots.map(dot => dot.getAttribute('cx'))).toEqual(['0%', '35%', '50%', '100%']);
+  const [bottom, zero, late, top] = dots.map(dot => Number(dot.getAttribute('cy')));
+  expect(bottom).toBeGreaterThan(top);
+  expect(zero).toBe((bottom + top) / 2);
+  expect((zero - late) / (zero - top)).toBeCloseTo(33 / 150);
+  expect((zero - Number(labels[4].getAttribute('y'))) / (zero - top)).toBeCloseTo(16 / 150, 6);
+  expect((Number(labels[6].getAttribute('y')) - zero) / (zero - top)).toBeCloseTo(16 / 150, 6);
+  const visible = () => [...plot.querySelectorAll('.score-scatter-points circle')].map(dot => dot.getAttribute('class'));
+  const gold = button('Critical / Perfect', panel);
+  expect(gold.getAttribute('aria-pressed')).toBe('true');
+  await click(gold);
+  expect(gold.getAttribute('aria-pressed')).toBe('false');
+  expect(visible()).toEqual(['grade-good', 'grade-great']);
+  await click(button('Great', panel));
+  await click(button('Good', panel));
+  expect(visible()).toEqual([]);
+  expect(plot.querySelector('g.is-origin line')?.getAttribute('x1')).toBe('35%');
+  await click(gold);
+  expect(visible()).toEqual(['grade-perfect', 'grade-critical']);
+  await click(button('Good', panel));
+  expect(visible()).toEqual(['grade-good', 'grade-perfect', 'grade-critical']);
+  const perfect = plot.querySelector('circle.grade-perfect');
+  await click(button('Good', panel));
+  expect(plot.querySelector('circle.grade-perfect')).toBe(perfect);
+  await click(button('Good', panel));
+  await click(button('判定详情', panel));
+  expect(button('重算', panel).getAttribute('aria-selected')).toBe('true');
+  expect(button('Tap', panel).getAttribute('aria-expanded')).toBe('true');
+  expect(panel.textContent).toContain('Fast Perfect 2nd1');
   await click(button('记录', panel));
   expect(panel.textContent).toContain('Fast Perfect 2nd0');
   await click(button('重算', panel));
+  await click(button('散点图', panel));
+  expect(button('Great', panel).getAttribute('aria-pressed')).toBe('false');
+  await click(button('Great', panel));
+  expect(panel.querySelectorAll('.score-scatter-points circle')).toHaveLength(4);
   act(() => onResult(undefined));
   expect(panel.querySelector('[role=tablist]')).toBeNull();
+  expect(panel.querySelector('.score-scatter')).toBeNull();
   expect(panel.textContent).toContain('635 × 3 + 0 × 2 + 0 = 1905');
   expect(panel.textContent).not.toContain('1904');
 });
@@ -149,16 +202,18 @@ it('compares the original only after replay, exposing differences hidden by four
   const { onResult, ...props } = vi.mocked(ScoreReplay).mock.calls.at(-1)![0];
   expect(props).not.toHaveProperty('acc');
   expect(props).not.toHaveProperty('dxScore');
-  expect(page.querySelector('.score-replay-diff')).toBeNull();
+  expect(page.querySelector('.score-play-stats .score-note, .score-replay-diff')).toBeNull();
   expect(page.textContent).toContain('本次游玩没有可用的判定明细。');
   const result: ReplayResult = {
     ...score.acc, dxScore: score.dxScore, comboState: score.comboState, frames: 5, inputs: 2, inputTimestampJudge: true,
     ...recordedJudgements({ tap: { perfect: 635 } })!,
+    timing: { start: 0, end: 0, points: [] },
   };
   const cells = () => [...page.querySelectorAll('.score-replay-diff tbody')]
     .map(group => [...group.querySelectorAll('th[scope=rowgroup], td')].map(cell => cell.textContent));
 
   act(() => onResult({ ...result, dx: 100.2345000001, classic: 100.5678000001 }));
+  expect(page.querySelector('.score-play-stats [role=status]')?.textContent).toContain('重算与原成绩有差异');
   expect(cells()).toEqual([
     ['DX', '100.2345%', '100.2345000001%'],
     ['Classic', '100.5678%', '100.5678000001%'],
@@ -168,10 +223,14 @@ it('compares the original only after replay, exposing differences hidden by four
   act(() => onResult(result));
   expect(button('重算', page).getAttribute('aria-selected')).toBe('true');
   expect(page.querySelector('.score-judgements table')).not.toBeNull();
+  await click(button('散点图', page));
+  expect(page.textContent).toContain('本次回放没有可用的 Tap 或 Hold 头判数据。');
+  expect(page.querySelector('.score-scatter, .score-scatter-legend')).toBeNull();
+  await click(button('判定详情', page));
   await click(button('记录', page));
   expect(page.querySelector('.score-judgements table')).toBeNull();
   expect(page.textContent).toContain('本次游玩没有可用的判定明细。');
-  expect(page.querySelector('.score-play-stats [role=status]')?.textContent).toContain('重算与原成绩一致');
+  expect(page.querySelector('.score-play-stats [role=status], .score-play-stats .score-note')).toBeNull();
   expect(page.querySelector('.score-replay-diff')).toBeNull();
   act(() => onResult(undefined));
   expect(page.querySelector('.score-judgements [role=tab]')).toBeNull();

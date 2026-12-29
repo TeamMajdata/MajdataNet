@@ -220,7 +220,7 @@ for (const size of ['desktop', 'mobile']) {
       replay.playback_record.records.length.toLocaleString(language),
       labels.TimingPress,
     ]);
-    await expect(page.getByText(labels.ReplayMatched)).toBeVisible();
+    await expect(page.locator('.score-play-stats [role=status]')).toHaveCount(0);
     await expect(judgements.getByRole('tab', { name: labels.ReplayComputed })).toHaveAttribute('aria-selected', 'true');
     await expect(judgements.getByRole('table').locator('tfoot td')).toHaveText(['12', '9', '0', '1', '1', '1', '28']);
     await judgements.getByRole('tab', { name: labels.Recorded }).click();
@@ -255,13 +255,70 @@ for (const size of ['desktop', 'mobile']) {
     }));
     await page.goto('/score?id=' + recorded.id);
     await expect(page.locator('.score-replay-meta dd')).toHaveText(['65', '6', mapped ? labels.TimingPress : labels.TimingFrame]);
-    await expect(page.getByText(labels.ReplayMatched)).toBeVisible();
+    await expect(page.locator('.score-play-stats [role=status]')).toHaveCount(0);
     const seek = page.locator('.majview-controls input[type="range"]');
     await expect(seek).toBeEnabled();
     await seek.press('End');
     await expect(page.locator('.majview-counter-top')).toContainText('3/3');
     await expect(page.locator('.majview-counter-top')).toContainText('DX Score' + score.dxScore);
     expect(requests).toEqual([recordUrl]);
+  });
+
+  test(`${size}: inspects Tap and Hold head deltas without seeking or reloading the replay`, async ({ page }) => {
+    const requests = await mockScores(page, language);
+    await page.goto('/score?id=' + recorded.id);
+    const panel = page.getByRole('region', { name: labels.Judgements });
+    const details = panel.getByRole('tab', { name: labels.Judgements, exact: true });
+    const scatter = panel.getByRole('tab', { name: labels.Scatter, exact: true });
+    const seek = page.locator('.majview-controls input[type="range"]');
+    await expect(seek).toBeEnabled();
+    await panel.getByRole('button', { name: 'Hold', exact: true }).click();
+    const colors = await panel.locator('thead th[class^=grade-]').evaluateAll(headers => headers.map(h => getComputedStyle(h).color));
+    const position = await seek.inputValue();
+    await details.press('ArrowRight');
+    await expect(scatter).toBeFocused();
+    await expect(scatter).toHaveAttribute('aria-selected', 'true');
+    await expect(panel.getByRole('table')).toHaveCount(0);
+    await expect(panel.getByRole('tablist')).toHaveCount(1);
+    const plot = panel.getByRole('img', { name: labels.Scatter });
+    // Four taps landed, two star heads and a Hold. Exclude one missed Tap,
+    // the Touch, TouchHold and two Slide paths, even though they affect DX.
+    const hits = plot.locator('.score-scatter-points circle');
+    await expect(hits).toHaveCount(7);
+    const legend = panel.locator('.score-scatter-legend button');
+    await expect(legend).toHaveText(['Critical / Perfect', 'Great', 'Good']);
+    const [critical, perfect, great, good] = colors;
+    expect(critical).toBe(perfect);
+    expect(new Set([critical, great, good]).size).toBe(3);
+    expect(await legend.evaluateAll(labels => labels.map(label => getComputedStyle(label).color))).toEqual([critical, great, good]);
+    expect(await hits.evaluateAll(dots => dots.map(dot => getComputedStyle(dot).fill)))
+      .toEqual([critical, critical, great, critical, critical, critical, good]);
+    await expect(panel.locator('figcaption')).toHaveText('Δ (ms)');
+    await expect(plot.locator('text')).toHaveText(['00:00', '00:12']);
+    await expect(plot.locator('g.is-origin')).toHaveCount(0);
+    for (const [index, readout] of [[2, '00:03.500 · Δ = -60 ms'], [3, '00:04.500 · Δ = 0 ms'], [6, '00:12.000 · Δ = +120 ms']] as const) {
+      if (size === 'mobile') await hits.nth(index).tap();
+      else await hits.nth(index).hover();
+      await expect(panel.locator('figcaption')).toContainText(readout);
+    }
+    const goodToggle = panel.getByRole('button', { name: 'Good', exact: true });
+    if (size === 'mobile') await goodToggle.tap();
+    else await goodToggle.press('Space');
+    await expect(goodToggle).toHaveAttribute('aria-pressed', 'false');
+    await expect(hits).toHaveCount(6);
+    await expect(panel.locator('figcaption')).toHaveText('Δ (ms)');
+    await expect(plot.locator('circle.grade-good')).toHaveCount(0);
+    await goodToggle.click();
+    await expect(goodToggle).toHaveAttribute('aria-pressed', 'true');
+    await expect(hits).toHaveCount(7);
+    await expect(panel.locator('figcaption')).toHaveText('Δ (ms)');
+    await scatter.press('ArrowLeft');
+    await expect(details).toBeFocused();
+    await expect(panel.getByRole('button', { name: 'Hold', exact: true })).toHaveAttribute('aria-expanded', 'true');
+    await expect(panel.getByRole('tab', { name: labels.ReplayComputed })).toHaveAttribute('aria-selected', 'true');
+    await expect(seek).toHaveValue(position);
+    expect(requests).toEqual([recordUrl]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 
   test(`${size}: published Tap counts cannot change a replay computed from chart and IO`, async ({ page }) => {
@@ -339,6 +396,18 @@ for (const size of ['desktop', 'mobile']) {
     await expect(counter).toContainText('0/96');
     await seek.press('End');
     await expect(counter).toContainText('DX Score192');
+    // The recorded table still shows Critical. All replay hits were Perfect 2nd.
+    const perfect = await breakdown.locator('.grade-perfect').evaluate(cell => getComputedStyle(cell).color);
+    await page.getByRole('tab', { name: labels.Scatter, exact: true }).click();
+    const hits = page.locator('.score-scatter-points circle');
+    await expect(hits).toHaveCount(96);
+    expect(await hits.evaluateAll((dots, color) => dots.every(dot => getComputedStyle(dot).fill === color), perfect)).toBe(true);
+    const gold = page.getByRole('button', { name: 'Critical / Perfect', exact: true });
+    await gold.click();
+    await expect(hits).toHaveCount(0);
+    await expect(page.getByRole('img', { name: labels.Scatter })).toBeVisible();
+    await gold.click();
+    await expect(hits).toHaveCount(96);
     await expect(page.locator('.score-replay-meta dd')).toHaveText(['1,272', '192', labels.TimingFrame]);
     expect(requests).toEqual([recordUrl]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -443,7 +512,8 @@ for (const [scenario, reason, response] of [
     await expect(page.locator('.majview')).toHaveCount(0);
     await expect(page.locator('.score-replay-meta, .score-judgements [role=tablist]')).toHaveCount(0);
     await page.getByRole('button', { name: en['score/ScorePage'].Retry }).click();
-    await expect(page.getByText(en['score/ScorePage'].ReplayMatched)).toBeVisible();
+    await expect(page.locator('.score-replay-meta')).toBeVisible();
+    await expect(page.locator('.score-play-stats [role=status]')).toHaveCount(0);
     await expect(page.locator('.majview-replay')).toHaveText(en['song/MajView'].Replay);
     expect(records).toEqual([recordUrl, recordUrl]);
   });

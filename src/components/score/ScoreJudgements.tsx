@@ -1,14 +1,17 @@
 import { Fragment, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LuChevronRight } from 'react-icons/lu';
+import type { ReplayResult } from '@majdata/majview';
 import { scoreCategories, type JudgeInfo, type ReplayBreakdown } from '@majdata/majview/replay';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import type { PlayScoreDetails } from '@/types/score';
 import { recordedJudgements, type ScoreJudgements as Judgements } from '@/utils/scoreJudgements';
+import ScoreScatter from './ScoreScatter';
 
 type Kind = keyof ReplayBreakdown;
 type Row = ReplayBreakdown[Kind];
 type Source = 'recorded' | 'computed';
+type View = 'details' | 'scatter';
 
 const bands = [
   ['critical', 'Critical', 'C'],
@@ -17,6 +20,13 @@ const bands = [
   ['good', 'Good', 'GD'],
   ['miss', 'Miss', 'MS'],
 ] as const;
+
+type Band = typeof bands[number][0];
+const scatterGroups: { label: string; bands: Band[] }[] = [
+  { label: 'Critical / Perfect', bands: ['critical', 'perfect'] },
+  { label: 'Great', bands: ['great'] },
+  { label: 'Good', bands: ['good'] },
+];
 
 const timingGrades = [
   ['Perfect 2nd', 'fastPerfect2nd', 'latePerfect2nd'],
@@ -128,13 +138,22 @@ function JudgementTable({ data, dxScore, expanded, onToggle }: {
   );
 }
 
-export default function ScoreJudgements({ score, result }: { score: PlayScoreDetails; result?: Judgements & { dxScore: number } }) {
+export default function ScoreJudgements({ score, result }: {
+  score: PlayScoreDetails;
+  result?: Pick<ReplayResult, 'detail' | 'byType' | 'dxScore' | 'timing'>;
+}) {
   const { t } = useTranslation();
   const recorded = useMemo(() => recordedJudgements(score.detail), [score.detail]);
+  const [view, setView] = useState<View>('details');
+  const [hiddenBands, setHiddenBands] = useState<Band[]>([]);
   const [source, setSource] = useState<Source>();
   const [expanded, setExpanded] = useState<Kind | null>(null);
   const active = result ? source ?? (recorded ? 'recorded' : 'computed') : 'recorded';
   const title = t('score/ScorePage.Judgements');
+  const views = [
+    { key: 'details', label: title },
+    { key: 'scatter', label: t('score/ScorePage.Scatter') },
+  ] as const;
   const tabs = [
     { key: 'recorded', label: t('score/ScorePage.Recorded') },
     { key: 'computed', label: t('score/ScorePage.ReplayComputed') },
@@ -149,18 +168,46 @@ export default function ScoreJudgements({ score, result }: { score: PlayScoreDet
     <p className="score-note px-4 sm:px-5 pb-5">{t('score/ScorePage.NoJudgements')}</p>
   );
   return (
-    <section className="score-judgements" aria-labelledby="score-judgements-title">
+    <section className="score-judgements" aria-label={title}>
       <header>
-        <h2 id="score-judgements-title">{title}</h2>
-        {result && (
+        {result ? (
+          <SegmentedTabs<View>
+            tabs={views} active={view} label={t('score/ScorePage.Details')} idPrefix="score-view"
+            className="score-view-tabs" onSelect={setView}
+          />
+        ) : <h2>{title}</h2>}
+        {result && view === 'details' && (
           <SegmentedTabs<Source> tabs={tabs} active={active} label={title} idPrefix="judgements" onSelect={setSource} />
         )}
+        {result && view === 'scatter' && result.timing.points.length > 0 && (
+          <div className="score-scatter-legend">
+            {scatterGroups.map(({ label, bands: group }) => (
+              <button
+                key={group[0]} type="button" className={'grade-' + group[0]}
+                aria-pressed={!hiddenBands.includes(group[0])}
+                onClick={() => setHiddenBands(hidden => hidden.includes(group[0])
+                  ? hidden.filter(band => !group.includes(band)) : [...hidden, ...group])}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
       </header>
-      {result ? tabs.map(({ key }) => (
-        <div key={key} id={'judgements-panel-' + key} role="tabpanel" aria-labelledby={'judgements-tab-' + key} hidden={active !== key}>
-          {active === key && content}
-        </div>
-      )) : content}
+      {result ? (
+        <>
+          <div id="score-view-panel-details" role="tabpanel" aria-labelledby="score-view-tab-details" hidden={view !== 'details'}>
+            {view === 'details' && tabs.map(({ key }) => (
+              <div key={key} id={'judgements-panel-' + key} role="tabpanel" aria-labelledby={'judgements-tab-' + key} hidden={active !== key}>
+                {active === key && content}
+              </div>
+            ))}
+          </div>
+          <div id="score-view-panel-scatter" role="tabpanel" aria-labelledby="score-view-tab-scatter" hidden={view !== 'scatter'}>
+            {view === 'scatter' && <ScoreScatter timing={result.timing} hiddenBands={hiddenBands} />}
+          </div>
+        </>
+      ) : content}
     </section>
   );
 }
