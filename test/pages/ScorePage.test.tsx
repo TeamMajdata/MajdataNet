@@ -4,6 +4,7 @@ import ScoreReplay from '@/components/score/ScoreReplay';
 import { Route } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import ScorePage from '@/pages/ScorePage';
+import { recordedJudgements } from '@/utils/scoreJudgements';
 import { button, click, mountPage, unmountPage } from './pageTestKit';
 
 vi.mock('@/components/layout/PageLayout', () => ({ default: ({ children }: { children: ReactNode }) => children }));
@@ -75,10 +76,9 @@ it('compares the original only after replay, exposing differences hidden by four
   expect(props).not.toHaveProperty('acc');
   expect(props).not.toHaveProperty('dxScore');
   expect(page.querySelector('.score-replay-diff')).toBeNull();
-  const empty = { critical: 0, perfect: 0, great: 0, good: 0, miss: 0, dxScore: 0 };
   const result: ReplayResult = {
     ...score.acc, dxScore: score.dxScore, comboState: score.comboState, frames: 5, inputs: 2, inputTimestampJudge: true,
-    byType: { tap: empty, hold: empty, slide: empty, touch: empty, break: empty },
+    ...recordedJudgements({ tap: { perfect: 635 } })!,
   };
   const cells = () => [...page.querySelectorAll('.score-replay-diff tbody')]
     .map(group => [...group.querySelectorAll('th[scope=rowgroup], td')].map(cell => cell.textContent));
