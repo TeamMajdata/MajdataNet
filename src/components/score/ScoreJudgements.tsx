@@ -171,8 +171,12 @@ export default function ScoreJudgements({ score, result }: {
         {result && view === 'details' && (
           <SegmentedTabs<Source> tabs={tabs} active={active} label={title} idPrefix="judgements" onSelect={setSource} />
         )}
-        {result && view === 'scatter' && (
-          <div className="score-scatter-legend"><span>Fast</span><span>Late</span></div>
+        {result && view === 'scatter' && result.timing.points.length > 0 && (
+          <div className="score-scatter-legend">
+            <span className="grade-critical">Critical / Perfect</span>
+            <span className="grade-great">Great</span>
+            <span className="grade-good">Good</span>
+          </div>
         )}
       </header>
       {result ? (

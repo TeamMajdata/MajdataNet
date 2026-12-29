@@ -598,7 +598,6 @@
     "Retry": "再試行",
     "Scatter": "散布図",
     "ScatterEmpty": "このリプレイには Tap または Hold 始点の判定データがありません。",
-    "ScatterSummary": "Tap・Hold 始点の判定 · {{total}} 件",
     "ScoreLoadFailed": "スコアを読み込めませんでした",
     "Timing": "判定タイミング",
     "TimingFrame": "処理フレーム",

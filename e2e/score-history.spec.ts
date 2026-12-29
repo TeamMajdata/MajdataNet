@@ -273,6 +273,7 @@ for (const size of ['desktop', 'mobile']) {
     const seek = page.locator('.majview-controls input[type="range"]');
     await expect(seek).toBeEnabled();
     await panel.getByRole('button', { name: 'Hold', exact: true }).click();
+    const colors = await panel.locator('thead th[class^=grade-]').evaluateAll(headers => headers.map(h => getComputedStyle(h).color));
     const position = await seek.inputValue();
     await details.press('ArrowRight');
     await expect(scatter).toBeFocused();
@@ -284,6 +285,15 @@ for (const size of ['desktop', 'mobile']) {
     // the Touch, TouchHold and two Slide paths, even though they affect DX.
     const hits = plot.locator('.score-scatter-points circle');
     await expect(hits).toHaveCount(7);
+    const legend = panel.locator('.score-scatter-legend span');
+    await expect(legend).toHaveText(['Critical / Perfect', 'Great', 'Good']);
+    const [critical, perfect, great, good] = colors;
+    expect(critical).toBe(perfect);
+    expect(new Set([critical, great, good]).size).toBe(3);
+    expect(await legend.evaluateAll(labels => labels.map(label => getComputedStyle(label).color))).toEqual([critical, great, good]);
+    expect(await hits.evaluateAll(dots => dots.map(dot => getComputedStyle(dot).fill)))
+      .toEqual([critical, critical, great, critical, critical, critical, good]);
+    await expect(panel.locator('figcaption')).toHaveText('Δ (ms)');
     await expect(plot.locator('text')).toHaveText(['00:00', '00:12']);
     await expect(plot.locator('g.is-origin')).toHaveCount(0);
     for (const [index, readout] of [[2, '00:03.500 · Δ = -60 ms'], [3, '00:04.500 · Δ = 0 ms'], [6, '00:12.000 · Δ = +120 ms']] as const) {
@@ -375,6 +385,12 @@ for (const size of ['desktop', 'mobile']) {
     await expect(counter).toContainText('0/96');
     await seek.press('End');
     await expect(counter).toContainText('DX Score192');
+    // The recorded table still shows Critical. All replay hits were Perfect 2nd.
+    const perfect = await breakdown.locator('.grade-perfect').evaluate(cell => getComputedStyle(cell).color);
+    await page.getByRole('tab', { name: labels.Scatter, exact: true }).click();
+    const hits = page.locator('.score-scatter-points circle');
+    await expect(hits).toHaveCount(96);
+    expect(await hits.evaluateAll((dots, color) => dots.every(dot => getComputedStyle(dot).fill === color), perfect)).toBe(true);
     await expect(page.locator('.score-replay-meta dd')).toHaveText(['1,272', '192', labels.TimingFrame]);
     expect(requests).toEqual([recordUrl]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

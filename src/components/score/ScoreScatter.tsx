@@ -1,7 +1,6 @@
 import { memo, useState, type PointerEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ReplayTiming } from '@majdata/majview';
-import { getLocale } from '@/i18n';
 import { formatDuration } from '@/utils/simai';
 
 const deltas = [150, 100, 50, 33, 16, 0, -16, -33, -50, -100, -150];
@@ -32,9 +31,8 @@ function DeltaAxis() {
 const Points = memo(function Points({ points, start, duration }: Pick<ReplayTiming, 'points' | 'start'> & { duration: number }) {
   return (
     <g className="score-scatter-points">
-      {points.map(({ time, deltaMs }, index) => (
-        <circle key={index} cx={(time - start) / duration * 100 + '%'} cy={y(deltaMs)} r="2.75"
-          className={deltaMs < 0 ? 'is-fast' : deltaMs > 0 ? 'is-late' : undefined} />
+      {points.map(({ time, deltaMs, band }, index) => (
+        <circle key={index} cx={(time - start) / duration * 100 + '%'} cy={y(deltaMs)} r="2.75" className={'grade-' + band} />
       ))}
     </g>
   );
@@ -54,7 +52,6 @@ export default function ScoreScatter({ timing }: { timing: ReplayTiming }) {
   const first = Math.ceil(start / step);
   const ticks = Array.from({ length: Math.floor(end / step) - first + 1 }, (_, i) => (first + i) * step);
   if (ticks.length === 1 && Math.max(-start, end) >= 1) ticks.push(Math.trunc(end >= -start ? end : start));
-  const summary = t('score/ScorePage.ScatterSummary', { total: points.length.toLocaleString(getLocale()) });
 
   function inspect(event: PointerEvent<SVGSVGElement>) {
     const { left, top, width } = event.currentTarget.getBoundingClientRect();
@@ -76,9 +73,11 @@ export default function ScoreScatter({ timing }: { timing: ReplayTiming }) {
     <figure className="score-scatter">
       <figcaption>
         <span>Δ (ms)</span>
-        {selected
-          ? <span className="text-white">{`t = ${chartTime(selected.time, true)} · Δ = ${signed(Number(selected.deltaMs.toFixed(2)))} ms`}</span>
-          : <span>{summary}</span>}
+        {selected && (
+          <span className={'grade-' + selected.band}>
+            {`t = ${chartTime(selected.time, true)} · Δ = ${signed(Number(selected.deltaMs.toFixed(2)))} ms`}
+          </span>
+        )}
       </figcaption>
       <div className="score-scatter-grid">
         <DeltaAxis />
