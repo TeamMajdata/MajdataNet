@@ -142,6 +142,8 @@ docs/
 
 `@majdata/majview` 由 pnpm workspace 链接到 `packages/majview`。站点的 `src/components/song/MajView.tsx` 注入翻译、倍速菜单和日志。歌曲页、成绩回放和编辑器共用此入口。Vite 开发服务器和生产包继续提供 `/majview/skin/`，资源来自子模块，无需手工复制。
 
+默认皮肤由 MajdataPlay 格式的 PNG 目录打包生成。更换皮肤时按[播放器维护说明](packages/majview/README.md#维护)更新子模块中的 `skin/atlas.json` 和所有 `atlas-*.webp`。浏览器和部署服务器无需访问原始目录。
+
 1. 在播放器仓库的分支上修改源码，运行 `pnpm test` 和 `pnpm build` 后先提交并推送播放器。子模块通常处于 detached HEAD，直接在其中开发前先创建分支。
 2. 在 MajdataNet 检出需要的版本，运行 `git -C packages/majview fetch origin` 和 `git -C packages/majview checkout <提交或标签>`。依赖变化时运行 `pnpm install` 更新根锁文件。
 3. 运行 `pnpm lint`、`pnpm i18n:check`、`pnpm test`、`pnpm build`。播放器回归可使用 `pnpm test:e2e majview.spec.ts score-history.spec.ts editor-audio-first.spec.ts`。将子模块指针及必要的锁文件和宿主调整一起提交。部署固定到父仓库记录的提交。
