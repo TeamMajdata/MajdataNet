@@ -28,6 +28,7 @@ const recorded = {
 const latest = {
   ...first, id: '3'.repeat(24), timestamp: '2026-10-13T10:40:35Z', userAgent: 'MajdataPlay iOS/2.1',
   acc: { dx: 98.1234, classic: 98.4321 }, dxScore: 27, comboState: 2,
+  detail: { tap: { perfect: 7, latePerfect3rd: 1 }, hold: { perfect: 1 }, break: { fastGreat: 1 } },
 };
 const best = {
   id: '4'.repeat(24), playerId: player.id, chartId: song.id, levelHash,
@@ -114,6 +115,61 @@ for (const size of ['desktop', 'mobile']) {
   const labels = dictionary['score/ScorePage'];
   const viewer = dictionary['song/MajView'];
 
+  test(`${size}: score actions stay in the bottom-right viewport corner and back-to-top only appears after scrolling`, async ({ page }) => {
+    await mockScores(page, language);
+    // Exercise the narrower layout where score actions previously sat below the content.
+    await page.setViewportSize(size === 'desktop' ? { width: 1000, height: 760 } : { width: 360, height: 720 });
+    await page.goto('/score?id=' + recorded.id);
+    await expect(page.locator('.majview-board canvas')).toBeVisible();
+    await expect(page.locator('.score-judgements table')).toBeVisible();
+    const download = page.getByRole('button', { name: dictionary['shared/DownloadManager'].Open, exact: true });
+    const back = page.getByRole('button', { name: dictionary['shared/PageLayout'].BackToTop });
+    await expect(download).toBeInViewport();
+    await expect(back).toHaveCount(0);
+    // A full-page screenshot includes content below the viewport. Measure both
+    // insets against the actual window, even when the document is much taller.
+    const expectCorner = async () => {
+      const { width, height } = page.viewportSize()!;
+      const inset = size === 'desktop' ? 24 : 12;
+      const rect = (await download.boundingBox())!;
+      expect(width - rect.x - rect.width).toBe(inset);
+      expect(height - rect.y - rect.height).toBe(inset);
+      return rect;
+    };
+    const position = await expectCorner();
+    const fullscreen = page.getByRole('button', { name: viewer.Fullscreen, exact: true });
+    const controls = (await fullscreen.boundingBox())!;
+    expect(controls.x + controls.width).toBeLessThan(position.x);
+    const dxRight = await page.locator('.score-judgements tfoot td:last-child').evaluate(cell => {
+      const range = document.createRange();
+      range.selectNodeContents(cell);
+      return range.getBoundingClientRect().right;
+    });
+    expect(dxRight).toBeLessThan(position.x);
+    await page.evaluate(() => window.scrollTo(0, 200));
+    await expect(back).toBeInViewport();
+    expect(await download.boundingBox()).toEqual(position);
+    const arrow = (await back.boundingBox())!;
+    expect(arrow.x).toBe(position.x);
+    expect(arrow.y + arrow.height).toBeLessThan(position.y);
+    await download.press('Space');
+    const dialog = page.getByRole('dialog', { name: dictionary['shared/DownloadManager'].Title });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: dictionary['shared/DownloadManager'].Close }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole('button', { name: viewer.Play, exact: true })).toBeVisible();
+    await back.click();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+    await expect(back).toHaveCount(0);
+    await expect(download).toBeInViewport();
+    if (size === 'desktop') {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await expect(back).toBeInViewport();
+      await expectCorner();
+    }
+  });
+
   test(`${size}: leaderboard → best history → individual replay uses the original level`, async ({ page }) => {
     const records = await mockScores(page, language);
     await page.goto(`/song?id=${song.id}&level=4&tab=scores`);
@@ -121,6 +177,7 @@ for (const size of ['desktop', 'mobile']) {
     await expect(page).toHaveURL('/score?id=' + best.id);
     await expect(page.locator('.score-metrics dd')).toHaveText(['98.1234%', '98.4321%', '28', 'FC+']);
     const history = page.getByRole('region', { name: labels.HistoryRecords });
+    await expect(page.getByRole('heading', { name: labels.Judgements })).toHaveCount(0);
     const rows = history.getByRole('listitem');
     await expect(rows).toHaveCount(3);
     await expect(rows.nth(0)).toContainText('98.1234%');
@@ -134,6 +191,10 @@ for (const size of ['desktop', 'mobile']) {
     await rows.first().getByRole('link', { name: labels.Details }).click();
     await expect(page).toHaveURL('/score?id=' + latest.id);
     await expect(page.getByText(labels.NoRecord)).toBeVisible();
+    const judgements = page.getByRole('region', { name: labels.Judgements });
+    await expect(judgements.getByRole('tablist')).toHaveCount(0);
+    await expect(judgements.getByRole('table').locator('tfoot td')).toHaveText(['10', '8', '1', '1', '0', '0', '27']);
+    await expect(judgements.getByText('8 × 3 + 1 × 2 + 1 = 27')).toBeVisible();
     await expect(page.locator('.majview')).toHaveCount(0);
     expect(records).toEqual([]);
     await page.getByRole('button', { name: labels.BackToHistory }).click();
@@ -160,6 +221,11 @@ for (const size of ['desktop', 'mobile']) {
       labels.TimingPress,
     ]);
     await expect(page.getByText(labels.ReplayMatched)).toBeVisible();
+    await expect(judgements.getByRole('tab', { name: labels.ReplayComputed })).toHaveAttribute('aria-selected', 'true');
+    await expect(judgements.getByRole('table').locator('tfoot td')).toHaveText(['12', '9', '0', '1', '1', '1', '28']);
+    await judgements.getByRole('tab', { name: labels.Recorded }).click();
+    await expect(judgements.getByText(labels.NoJudgements)).toBeVisible();
+    await expect(judgements.getByRole('table')).toHaveCount(0);
     await expect(page.locator('.score-replay-diff')).toHaveCount(0);
     await expect(page.locator('.score-replay-bar :is(button,input,[role=radio])')).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -244,10 +310,29 @@ for (const size of ['desktop', 'mobile']) {
     expect(offset).toBeGreaterThanOrEqual(0);
     await expect(counter).toContainText('DX Score192');
     await expect(counter).toContainText('FiNALE100.0000%');
-    await page.getByText(labels.ReplayBreakdown, { exact: true }).click();
-    const breakdown = page.getByRole('table', { name: labels.ReplayBreakdown });
-    await expect(breakdown.getByRole('row', { name: /^Tap / })).toContainText('192');
+    await expect(page.locator('.score-play-stats details')).toHaveCount(0);
+    const breakdown = page.getByRole('table', { name: labels.Judgements });
+    const tab = page.getByRole('tab', { name: labels.Recorded, exact: true });
+    const computed = page.getByRole('tab', { name: labels.ReplayComputed, exact: true });
+    await expect(tab).toHaveAttribute('aria-selected', 'true');
+    await expect(breakdown.getByRole('columnheader', { name: 'Critical', exact: true })).toHaveCSS('text-align', 'center');
+    const tap = breakdown.getByRole('row', { name: /^Tap / });
+    await expect(tap.locator('td')).toHaveText(['96', '96', '0', '0', '0', '0', '288']);
+    await expect(tap.locator('td').nth(1)).toHaveCSS('text-align', 'center');
+    await expect(breakdown.locator('tfoot td').nth(1)).toHaveCSS('text-align', 'center');
+    await expect(page.getByText('96 × 3 + 0 × 2 + 0 = 288')).toBeVisible();
+    await tap.getByRole('button').click();
+    await expect(breakdown.getByText('Late Perfect 2nd').locator('+ dd')).toHaveText('0');
+    const beforeTab = await seek.inputValue();
+    await tab.press('ArrowRight');
+    await expect(computed).toBeFocused();
+    await expect(computed).toHaveAttribute('aria-selected', 'true');
+    await expect(seek).toHaveValue(beforeTab);
+    await expect(tap.locator('td')).toHaveText(['96', '0', '96', '0', '0', '0', '192']);
+    await expect(breakdown.getByText('Late Perfect 2nd').locator('+ dd')).toHaveText('96');
     await expect(page.getByText('0 × 3 + 96 × 2 + 0 = 192')).toBeVisible();
+    await tab.click();
+    await expect(tap.locator('td')).toHaveText(['96', '96', '0', '0', '0', '0', '288']);
     await expect(counter).toContainText('96/96');
     await expect(page.locator('.score-play-stats dd').nth(2)).toHaveText('288');
     await seek.press('Home');
@@ -356,7 +441,7 @@ for (const [scenario, reason, response] of [
     await page.goto('/score?id=' + recorded.id);
     await expect(page.getByText(en['score/ScorePage'][reason])).toBeVisible();
     await expect(page.locator('.majview')).toHaveCount(0);
-    await expect(page.locator('.score-replay-meta, .score-replay-breakdown')).toHaveCount(0);
+    await expect(page.locator('.score-replay-meta, .score-judgements [role=tablist]')).toHaveCount(0);
     await page.getByRole('button', { name: en['score/ScorePage'].Retry }).click();
     await expect(page.getByText(en['score/ScorePage'].ReplayMatched)).toBeVisible();
     await expect(page.locator('.majview-replay')).toHaveText(en['song/MajView'].Replay);

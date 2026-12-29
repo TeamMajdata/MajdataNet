@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { LuRotateCw } from 'react-icons/lu';
+import { LuCircleDot, LuGrid2X2, LuRotateCw } from 'react-icons/lu';
 import { ReplayRequestError } from '@majdata/majview/replay';
 import SectionLoading from '@/components/ui/SectionLoading';
 import type { MajViewProps, ReplayResult } from '@majdata/majview';
@@ -56,8 +56,8 @@ export default function ScoreReplay({ result, onResult, ...props }: ScoreReplayP
       {!error && (
         <div className="score-replay-bar">
           <div className="flex items-center gap-3">
-            <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-sky-400" />{t('score/ScorePage.Touch')}</span>
-            <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-amber-300" />{t('score/ScorePage.Button')}</span>
+            <span className="flex items-center gap-1.5"><LuGrid2X2 aria-hidden="true" className="size-3.5" />{t('score/ScorePage.Touch')}</span>
+            <span className="flex items-center gap-1.5"><LuCircleDot aria-hidden="true" className="size-3.5 text-amber-300" />{t('score/ScorePage.Button')}</span>
           </div>
           {result && (
             <dl className="score-replay-meta">

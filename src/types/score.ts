@@ -2,7 +2,7 @@
  * 成绩相关类型定义
  */
 
-import type { PlaybackRecord } from '@majdata/majview/replay';
+import type { JudgeDetail, JudgeInfo, PlaybackRecord } from '@majdata/majview/replay';
 import type { ComboState } from './enums';
 import type { OnlineMaiChart } from './song';
 import type { UserBrief, UserInfo } from './user';
@@ -78,7 +78,7 @@ export interface BestScoreDetails extends ScoreDetailsBase {
 export interface PlayScoreDetails extends ScoreDetailsBase {
   hasRecord: boolean;
   /** 单次成绩才有各类音符的判定分布。旧记录可能没有上传。 */
-  detail?: Record<'tap' | 'hold' | 'slide' | 'touch' | 'break', Record<string, number>> | null;
+  detail?: Partial<Record<keyof JudgeDetail, Partial<JudgeInfo>>> | null;
   judge_style?: number | null;
   modifications?: never;
 }

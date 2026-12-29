@@ -1,15 +1,6 @@
-/**
- * 滚动相关工具函数
- */
-
-/**
- * 平滑滚动到页面顶部
- */
-export const scrollToTop = (): void => {
-  const sTop = document.documentElement.scrollTop || document.body.scrollTop;
-  
-  if (sTop > 10) {
-    window.requestAnimationFrame(scrollToTop);
-    window.scrollTo(0, sTop - sTop / 9);
-  }
-};
+/** 交给浏览器滚到准确的零点，尊重系统的减少动态效果设置。 */
+export function scrollToTop(): void {
+  if (window.scrollY <= 0) return;
+  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  window.scrollTo({ top: 0, behavior: reduced ? 'instant' : 'smooth' });
+}

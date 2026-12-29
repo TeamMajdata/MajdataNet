@@ -4,6 +4,7 @@ import ScoreReplay from '@/components/score/ScoreReplay';
 import { Route } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import ScorePage from '@/pages/ScorePage';
+import { recordedJudgements } from '@/utils/scoreJudgements';
 import { button, click, mountPage, unmountPage } from './pageTestKit';
 
 vi.mock('@/components/layout/PageLayout', () => ({ default: ({ children }: { children: ReactNode }) => children }));
@@ -55,8 +56,82 @@ it('can retry a shared history link and show the aggregate even when the chart a
   expect(page.textContent).toContain('谱面已不可用');
   expect(page.textContent).toContain('未知玩家');
   expect(page.textContent).toContain('这份成绩还没有可追溯的刷新记录');
+  expect(page.querySelector('.score-judgements')).toBeNull();
   expect([...page.querySelectorAll('dd')].map(dd => dd.textContent)).toEqual(['100.2345%', '100.5678%', '1905', 'FC+']);
   expect(request).toHaveBeenCalledTimes(4);
+});
+
+it('shows the recorded grades on a single play without a replay or available chart', async () => {
+  const detail = {
+    tap: { perfect: 7, lateGreat2nd: 2, miss: 1, tooFast: 3 }, hold: { latePerfect2nd: 1 },
+    slide: { fastGreat3rd: 1 }, touch: { lateGood: 1 }, break: { fastPerfect3rd: 2 },
+  };
+  const play = { ...score, modifications: undefined, hasRecord: false, detail, dxScore: 30 };
+  request.mockResolvedValueOnce(Response.json(play)).mockImplementation(async () => new Response(null, { status: 404 }));
+  const page = await open(id);
+  expect(page.querySelector('h1')?.textContent).toBe('单次成绩');
+  expect(ScoreReplay).not.toHaveBeenCalled();
+  const panel = page.querySelector('.score-judgements')!;
+  expect(panel.querySelector('[role=tab]')).toBeNull();
+  expect(panel.querySelector('.grade-critical')?.getAttribute('aria-label')).toBe('Critical');
+  expect([...panel.querySelectorAll('tbody tr, tfoot tr')].map(row =>
+    [...row.querySelectorAll('th, td')].map(cell => cell.textContent))).toEqual([
+    ['Tap', '13', '7', '0', '2', '0', '4', '23'],
+    ['Hold', '1', '0', '1', '0', '0', '0', '2'],
+    ['Slide', '1', '0', '0', '1', '0', '0', '1'],
+    ['Touch', '1', '0', '0', '0', '1', '0', '0'],
+    ['Break', '2', '0', '2', '0', '0', '0', '4'],
+    ['合计', '18', '7', '3', '3', '1', '4', '30'],
+  ]);
+  expect(panel.textContent).toContain('7 × 3 + 3 × 2 + 3 = 30');
+  await click(button('Tap', panel));
+  const counts = () => Object.fromEntries([...panel.querySelectorAll('dt')].map(dt => [dt.textContent, dt.nextElementSibling?.textContent]));
+  const groups = panel.querySelectorAll('.score-grade-detail dl');
+  expect([...groups].map(group => group.querySelector('dt')?.textContent)).toEqual(['Fast Perfect 2nd', 'Late Perfect 2nd', 'Miss']);
+  expect([...groups[2].querySelectorAll('dt')].map(dt => dt.textContent)).toEqual(['Miss', 'Too Fast']);
+  expect(Object.keys(counts())).toHaveLength(14);
+  expect(counts()).toMatchObject({ 'Late Great 2nd': '2', Miss: '1', 'Too Fast': '3' });
+  await click(button('Break', panel));
+  expect(counts()).toMatchObject({ 'Fast Perfect 3rd': '2', 'Late Great 2nd': '0' });
+  await click(button('Break', panel));
+  expect(panel.querySelector('dl')).toBeNull();
+});
+
+it('keeps the recorded and recalculated counts separate while switching and recovering from replay errors', async () => {
+  const play = { ...score, modifications: undefined, hasRecord: true, detail: { tap: { perfect: 635 } } };
+  request.mockImplementation(async input => {
+    if (String(input).endsWith('/by-id/' + id)) return Response.json(play);
+    if (String(input).endsWith('/info')) return Response.json({
+      metadata: { id: score.chartId, title: 'Track' }, levelHashes: [score.levelHash],
+      resources: { maidata: { url: '/chart' }, track: { url: '/track' } },
+    });
+    return new Response(null, { status: 404 });
+  });
+  const page = await open(id);
+  const { onResult, ...props } = vi.mocked(ScoreReplay).mock.calls.at(-1)![0];
+  expect(props).not.toHaveProperty('detail');
+  const panel = page.querySelector('.score-judgements')!;
+  expect(panel.textContent).toContain('635 × 3 + 0 × 2 + 0 = 1905');
+  expect(panel.querySelector('[role=tablist]')).toBeNull();
+  const result: ReplayResult = {
+    ...score.acc, dxScore: 1904, comboState: 2, frames: 5, inputs: 2, inputTimestampJudge: true,
+    ...recordedJudgements({ tap: { perfect: 634, fastPerfect2nd: 1 } })!,
+  };
+  act(() => onResult(result));
+  expect(page.querySelector('.score-play-stats details')).toBeNull();
+  expect(button('记录', panel).getAttribute('aria-selected')).toBe('true');
+  await click(button('Tap', panel));
+  await click(button('重算', panel));
+  expect(panel.textContent).toContain('634 × 3 + 1 × 2 + 0 = 1904');
+  expect(panel.textContent).toContain('Fast Perfect 2nd1');
+  expect(page.querySelector('.score-metrics')?.textContent).toContain('1905');
+  await click(button('记录', panel));
+  expect(panel.textContent).toContain('Fast Perfect 2nd0');
+  await click(button('重算', panel));
+  act(() => onResult(undefined));
+  expect(panel.querySelector('[role=tablist]')).toBeNull();
+  expect(panel.textContent).toContain('635 × 3 + 0 × 2 + 0 = 1905');
+  expect(panel.textContent).not.toContain('1904');
 });
 
 it('compares the original only after replay, exposing differences hidden by four decimal places', async () => {
@@ -75,10 +150,10 @@ it('compares the original only after replay, exposing differences hidden by four
   expect(props).not.toHaveProperty('acc');
   expect(props).not.toHaveProperty('dxScore');
   expect(page.querySelector('.score-replay-diff')).toBeNull();
-  const empty = { critical: 0, perfect: 0, great: 0, good: 0, miss: 0, dxScore: 0 };
+  expect(page.textContent).toContain('本次游玩没有可用的判定明细。');
   const result: ReplayResult = {
     ...score.acc, dxScore: score.dxScore, comboState: score.comboState, frames: 5, inputs: 2, inputTimestampJudge: true,
-    byType: { tap: empty, hold: empty, slide: empty, touch: empty, break: empty },
+    ...recordedJudgements({ tap: { perfect: 635 } })!,
   };
   const cells = () => [...page.querySelectorAll('.score-replay-diff tbody')]
     .map(group => [...group.querySelectorAll('th[scope=rowgroup], td')].map(cell => cell.textContent));
@@ -91,8 +166,13 @@ it('compares the original only after replay, exposing differences hidden by four
   act(() => onResult({ ...result, dxScore: 1903, comboState: 1 }));
   expect(cells()).toEqual([['DX 分数', '1905', '1903'], ['连击', 'FC+', 'FC']]);
   act(() => onResult(result));
+  expect(button('重算', page).getAttribute('aria-selected')).toBe('true');
+  expect(page.querySelector('.score-judgements table')).not.toBeNull();
+  await click(button('记录', page));
+  expect(page.querySelector('.score-judgements table')).toBeNull();
+  expect(page.textContent).toContain('本次游玩没有可用的判定明细。');
   expect(page.querySelector('.score-play-stats [role=status]')?.textContent).toContain('重算与原成绩一致');
   expect(page.querySelector('.score-replay-diff')).toBeNull();
   act(() => onResult(undefined));
-  expect(page.querySelector('.score-replay-breakdown')).toBeNull();
+  expect(page.querySelector('.score-judgements [role=tab]')).toBeNull();
 });
