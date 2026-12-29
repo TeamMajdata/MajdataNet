@@ -261,6 +261,7 @@ for (const size of ['desktop', 'mobile']) {
 
   test(`${size}: inspects Tap and Hold head deltas without seeking or reloading the replay`, async ({ page }) => {
     const requests = await mockScores(page, language);
+    if (size === 'mobile') await page.setViewportSize({ width: 320, height: 720 });
     await page.goto('/score?id=' + recorded.id);
     const panel = page.getByRole('region', { name: labels.Judgements });
     const details = panel.getByRole('tab', { name: labels.Judgements, exact: true });
@@ -281,11 +282,12 @@ for (const size of ['desktop', 'mobile']) {
     const hits = plot.locator('.score-scatter-points circle');
     await expect(hits).toHaveCount(7);
     const legend = panel.locator('.score-scatter-legend button');
-    await expect(legend).toHaveText(['Critical / Perfect', 'Great', 'Good']);
-    const [critical, perfect, great, good] = colors;
-    expect(critical).toBe(perfect);
-    expect(new Set([critical, great, good]).size).toBe(3);
-    expect(await legend.evaluateAll(labels => labels.map(label => getComputedStyle(label).color))).toEqual([critical, great, good]);
+    await expect(legend).toHaveText(['Critical', 'Perfect', 'Great', 'Good']);
+    expect(await legend.evaluateAll(buttons => new Set(buttons.map(button => button.getBoundingClientRect().top)).size)).toBe(1);
+    const [critical, , great, good] = colors;
+    expect(critical).toBe('rgb(255, 220, 119)');
+    expect(await legend.evaluateAll(labels => labels.map(label => getComputedStyle(label).color)))
+      .toEqual([critical, 'rgb(255, 145, 56)', great, good]);
     expect(await hits.evaluateAll(dots => dots.map(dot => getComputedStyle(dot).fill)))
       .toEqual([critical, critical, great, critical, critical, critical, good]);
     await expect(panel.locator('figcaption')).toHaveText('Δ (ms)');
@@ -391,16 +393,18 @@ for (const size of ['desktop', 'mobile']) {
     await seek.press('End');
     await expect(counter).toContainText('DX Score192');
     // The recorded table still shows Critical. All replay hits were Perfect 2nd.
-    const perfect = await breakdown.locator('.grade-perfect').evaluate(cell => getComputedStyle(cell).color);
     await page.getByRole('tab', { name: labels.Scatter, exact: true }).click();
     const hits = page.locator('.score-scatter-points circle');
+    const perfect = page.getByRole('button', { name: 'Perfect', exact: true });
+    await expect(perfect).toHaveCSS('color', 'rgb(255, 145, 56)');
     await expect(hits).toHaveCount(96);
-    expect(await hits.evaluateAll((dots, color) => dots.every(dot => getComputedStyle(dot).fill === color), perfect)).toBe(true);
-    const gold = page.getByRole('button', { name: 'Critical / Perfect', exact: true });
-    await gold.click();
+    expect(await hits.evaluateAll(dots => dots.every(dot => getComputedStyle(dot).fill === 'rgb(255, 145, 56)'))).toBe(true);
+    await page.getByRole('button', { name: 'Critical', exact: true }).click();
+    await expect(hits).toHaveCount(96);
+    await perfect.click();
     await expect(hits).toHaveCount(0);
     await expect(page.getByRole('img', { name: labels.Scatter })).toBeVisible();
-    await gold.click();
+    await perfect.click();
     await expect(hits).toHaveCount(96);
     expect(requests).toEqual([recordUrl]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

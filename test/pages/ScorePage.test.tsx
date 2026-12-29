@@ -135,7 +135,7 @@ it('keeps the recorded and recalculated counts separate while switching and reco
   const plot = panel.querySelector('svg[role=img]')!;
   expect(panel.querySelector('figcaption')?.textContent).toBe('Δ (ms)');
   expect([...panel.querySelectorAll('.score-scatter-legend button')].map(item => item.textContent))
-    .toEqual(['Critical / Perfect', 'Great', 'Good']);
+    .toEqual(['Critical', 'Perfect', 'Great', 'Good']);
   expect([...plot.querySelectorAll('text')].map(label => label.textContent)).toEqual(['-00:30', '00:00', '00:30', '01:00']);
   expect(plot.querySelector('g.is-origin line')?.getAttribute('x1')).toBe('35%');
   const labels = [...panel.querySelectorAll('.score-scatter-grid > svg text')];
@@ -152,16 +152,21 @@ it('keeps the recorded and recalculated counts separate while switching and reco
   expect((zero - Number(labels[4].getAttribute('y'))) / (zero - top)).toBeCloseTo(16 / 150, 6);
   expect((Number(labels[6].getAttribute('y')) - zero) / (zero - top)).toBeCloseTo(16 / 150, 6);
   const visible = () => [...plot.querySelectorAll('.score-scatter-points circle')].map(dot => dot.getAttribute('class'));
-  const gold = button('Critical / Perfect', panel);
-  expect(gold.getAttribute('aria-pressed')).toBe('true');
-  await click(gold);
-  expect(gold.getAttribute('aria-pressed')).toBe('false');
+  const criticalToggle = button('Critical', panel);
+  const perfectToggle = button('Perfect', panel);
+  await click(criticalToggle);
+  expect(criticalToggle.getAttribute('aria-pressed')).toBe('false');
+  expect(perfectToggle.getAttribute('aria-pressed')).toBe('true');
+  expect(visible()).toEqual(['grade-good', 'grade-great', 'grade-perfect']);
+  await click(perfectToggle);
   expect(visible()).toEqual(['grade-good', 'grade-great']);
   await click(button('Great', panel));
   await click(button('Good', panel));
   expect(visible()).toEqual([]);
   expect(plot.querySelector('g.is-origin line')?.getAttribute('x1')).toBe('35%');
-  await click(gold);
+  await click(criticalToggle);
+  expect(visible()).toEqual(['grade-critical']);
+  await click(perfectToggle);
   expect(visible()).toEqual(['grade-perfect', 'grade-critical']);
   await click(button('Good', panel));
   expect(visible()).toEqual(['grade-good', 'grade-perfect', 'grade-critical']);

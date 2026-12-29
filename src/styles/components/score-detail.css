@@ -212,6 +212,7 @@
 .score-dx-formula > span:first-child { color: rgb(255 255 255 / 65%); font-size: .8125rem; }
 .score-dx-formula strong { font-size: 1.125rem; }
 .score-scatter-legend { display: flex; flex-wrap: wrap; gap: .25rem; font-size: .8125rem; }
+.score-scatter-legend .grade-perfect, .score-scatter .grade-perfect { color: #ff9138; }
 .score-scatter-legend button {
   display: flex;
   align-items: center;
@@ -301,6 +302,7 @@
   .score-grade-detail dl > div { gap: .25rem; }
 }
 @media (width <= 22rem) {
+  .score-scatter-legend { gap: 0; }
   .score-scatter-scroll { font-size: .625rem; }
   .score-stage .majview:not(:fullscreen) .majview-controls > div { gap: 0; }
   .score-stage .majview:not(:fullscreen) .majview-controls > div > button { width: 1.875rem; }
