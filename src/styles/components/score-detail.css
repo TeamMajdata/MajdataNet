@@ -229,12 +229,11 @@
   color: #b8c5d9;
 }
 .score-scatter figcaption { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; margin-bottom: .5rem; }
-.score-scatter-grid { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; }
-.score-scatter-grid > span { align-self: end; padding-bottom: .375rem; }
-.score-scatter-scroll { overflow-x: auto; margin-left: -1rem; padding-inline: 1rem; scrollbar-width: thin; }
+.score-scatter-grid { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; }
+.score-scatter-grid > span { align-self: end; padding-bottom: .375rem; font-style: italic; }
+.score-scatter-scroll { overflow-x: auto; padding-inline: 1.25rem; scrollbar-width: thin; }
 .score-scatter svg { display: block; overflow: visible; fill: currentColor; }
 .score-scatter line { stroke: rgb(177 201 238 / 18%); }
-.score-scatter-grid > svg line { stroke: rgb(177 201 238 / 55%); }
 .score-scatter .is-origin { color: white; font-weight: 600; }
 .score-scatter :is(line.is-origin, .is-origin line) { stroke: #c0ddff; stroke-opacity: .68; }
 .score-scatter-points { fill: white; fill-opacity: .85; }
@@ -290,6 +289,7 @@
   .score-grade-detail dl > div { gap: .25rem; }
 }
 @media (width <= 22rem) {
+  .score-scatter-scroll { font-size: .625rem; }
   .score-stage .majview:not(:fullscreen) .majview-controls > div { gap: 0; }
   .score-stage .majview:not(:fullscreen) .majview-controls > div > button { width: 1.875rem; }
   .score-judgements :is(th, td) { padding-inline: .125rem; }

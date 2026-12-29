@@ -116,8 +116,8 @@ it('keeps the recorded and recalculated counts separate while switching and reco
   const result: ReplayResult = {
     ...score.acc, dxScore: 1904, comboState: 2, frames: 5, inputs: 2, inputTimestampJudge: true,
     ...recordedJudgements({ tap: { perfect: 634, fastPerfect2nd: 1 } })!,
-    timing: { start: -5, end: 95, points: [
-      { time: -5, deltaMs: -150 }, { time: 0, deltaMs: 0 }, { time: 45, deltaMs: 33 }, { time: 95, deltaMs: 150 },
+    timing: { start: -35, end: 65, points: [
+      { time: -35, deltaMs: -150 }, { time: 0, deltaMs: 0 }, { time: 15, deltaMs: 33 }, { time: 65, deltaMs: 150 },
     ] },
   };
   act(() => onResult(result));
@@ -132,13 +132,13 @@ it('keeps the recorded and recalculated counts separate while switching and reco
   expect(panel.querySelector('table')).toBeNull();
   expect(panel.querySelectorAll('[role=tablist]')).toHaveLength(1);
   const plot = panel.querySelector('svg[role=img]')!;
-  expect([...plot.querySelectorAll('text')].map(label => label.textContent)).toEqual(['0', '30', '60', '90']);
-  expect(plot.querySelector('g.is-origin line')?.getAttribute('x1')).toBe('5%');
+  expect([...plot.querySelectorAll('text')].map(label => label.textContent)).toEqual(['-00:30', '00:00', '00:30', '01:00']);
+  expect(plot.querySelector('g.is-origin line')?.getAttribute('x1')).toBe('35%');
   const labels = [...panel.querySelectorAll('.score-scatter-grid > svg text')];
   expect(labels.map(label => label.textContent)).toEqual(['+150', '+100', '+50', '+33', '+16', '0', '-16', '-33', '-50', '-100', '-150']);
   expect(labels.map(label => label.getAttribute('y'))).toEqual([...plot.querySelectorAll(':scope > line')].map(line => line.getAttribute('y1')));
   const dots = [...plot.querySelectorAll('circle')];
-  expect(dots.map(dot => dot.getAttribute('cx'))).toEqual(['0%', '5%', '50%', '100%']);
+  expect(dots.map(dot => dot.getAttribute('cx'))).toEqual(['0%', '35%', '50%', '100%']);
   const [bottom, zero, late, top] = dots.map(dot => Number(dot.getAttribute('cy')));
   expect(bottom).toBeGreaterThan(top);
   expect(zero).toBe((bottom + top) / 2);

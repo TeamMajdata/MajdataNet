@@ -284,9 +284,9 @@ for (const size of ['desktop', 'mobile']) {
     // the Touch, TouchHold and two Slide paths, even though they affect DX.
     const hits = plot.locator('.score-scatter-points circle');
     await expect(hits).toHaveCount(7);
-    await expect(plot.locator('text')).toHaveText(['0', '12']);
+    await expect(plot.locator('text')).toHaveText(['00:00', '00:12']);
     await expect(plot.locator('g.is-origin')).toHaveCount(0);
-    for (const [index, readout] of [[2, '3.500 s · Δ = -60 ms'], [3, '4.500 s · Δ = 0 ms'], [6, '12.000 s · Δ = +120 ms']] as const) {
+    for (const [index, readout] of [[2, '00:03.500 · Δ = -60 ms'], [3, '00:04.500 · Δ = 0 ms'], [6, '00:12.000 · Δ = +120 ms']] as const) {
       if (size === 'mobile') await hits.nth(index).tap();
       else await hits.nth(index).hover();
       await expect(panel.locator('figcaption')).toContainText(readout);
