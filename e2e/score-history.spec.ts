@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { chart, replay } from '../packages/majview/example/replay';
 import gameReplay from '../packages/majview/test/fixtures/replay/game-playback.json' with { type: 'json' };
 import en from '../src/locales/en.json' with { type: 'json' };
@@ -107,6 +107,15 @@ async function mockScores(page: Page, language: 'en' | 'zh') {
     return route.fulfill({ status: 404 });
   });
   return requests;
+}
+
+async function revealCoverAction(page: Page, action: Locator, cardText: Locator) {
+  await page.mouse.move(0, 0);
+  await expect(action).toHaveCSS('opacity', '0');
+  await expect(action).toHaveCSS('pointer-events', 'none');
+  await cardText.hover();
+  await expect(action).toHaveCSS('opacity', '1');
+  await expect(action).toHaveCSS('pointer-events', 'auto');
 }
 
 for (const size of ['desktop', 'mobile']) {
@@ -415,27 +424,41 @@ for (const size of ['desktop', 'mobile']) {
     const records = await mockScores(page, language);
     await page.goto('/space?id=' + player.username);
     const overview = page.locator('#space-panel-overview');
-    await expect(overview.getByRole('link', { name: labels.History })).toHaveAttribute('href', '/score?id=' + best.id);
+    const bestHistory = overview.getByRole('link', { name: labels.History });
+    await expect(bestHistory).toHaveAttribute('href', '/score?id=' + best.id);
+    await expect(bestHistory).toHaveCSS('opacity', '1');
     const recent = overview.locator('[aria-labelledby="space-recent-title"]');
     await recent.getByRole('button', { name: labels.ReplaysOnly }).scrollIntoViewIfNeeded();
-    await expect(recent.getByRole('link', { name: labels.Details }).first()).toBeVisible();
-    await expect(recent.getByRole('link', { name: labels.Replay })).toHaveCount(0);
+    const details = recent.getByRole('link', { name: labels.Details });
+    const replayLink = recent.getByRole('link', { name: labels.Replay });
+    await expect(details.first()).toBeAttached();
+    await expect(replayLink).toHaveCount(0);
     if (size === 'mobile') {
+      await expect(details.first()).toHaveCSS('opacity', '1');
       await recent.getByRole('button', { name: labels.ReplaysOnly }).click();
     } else {
+      await revealCoverAction(page, details.first(), recent.locator('time').first());
+      await expect(details.nth(1)).toHaveCSS('opacity', '0');
+      await page.mouse.move(0, 0);
+      await expect(details.first()).toHaveCSS('opacity', '0');
       await recent.getByRole('button', { name: dictionary['shared/Pager'].Next }).click();
     }
-    await expect(recent.getByRole('link', { name: labels.Replay })).toBeVisible();
     await expect(recent.locator('time')).toHaveCount(1);
     await expect(recent.locator('time')).toHaveAttribute('datetime', recorded.timestamp);
-    await recent.getByRole('link', { name: labels.Replay }).click();
+    if (size === 'desktop') {
+      await revealCoverAction(page, replayLink, recent.locator('time'));
+      await replayLink.click();
+    } else {
+      await expect(replayLink).toHaveCSS('opacity', '1');
+      await replayLink.tap();
+    }
     await expect(page).toHaveURL('/score?id=' + recorded.id);
     await expect(page.locator('.majview-replay')).toHaveText(viewer.Replay);
     expect(records).toEqual([recordUrl]);
     await page.goBack();
     await expect(page).toHaveURL('/space?id=Aster&' + (size === 'mobile' ? 'recentReplays=1' : 'recentPage=2'));
     await recent.getByRole('button', { name: labels.ReplaysOnly }).scrollIntoViewIfNeeded();
-    await expect(recent.getByRole('link', { name: labels.Replay })).toBeVisible();
+    await expect(replayLink).toHaveAttribute('href', '/score?id=' + recorded.id);
   });
 }
 
@@ -456,11 +479,19 @@ test('desktop: personal scores use the best ID and leave the song link intact', 
   await scores.getByRole('button', { name: en['shared/Pager'].Next }).click();
   await expect(page).toHaveURL('/user/scores?sort=dxScore&page=2');
   await expect(scores.getByRole('spinbutton')).toHaveValue('2');
-  await expect(scores.getByRole('link', { name: song.title, exact: true })).toHaveAttribute('href', '/song?id=' + song.id);
+  const title = scores.getByRole('link', { name: song.title, exact: true });
+  await expect(title).toHaveAttribute('href', '/song?id=' + song.id);
   const history = scores.getByRole('link', { name: en['score/ScorePage'].History });
   await expect(history).toHaveCount(1);
   await expect(history).toHaveAttribute('href', '/score?id=' + best.id);
-  await history.click();
+  await revealCoverAction(page, history, title);
+  await page.mouse.move(0, 0);
+  await expect(history).toHaveCSS('opacity', '0');
+  await title.focus();
+  await page.keyboard.press('Shift+Tab');
+  await expect(history).toBeFocused();
+  await expect(history).toHaveCSS('opacity', '1');
+  await history.press('Enter');
   await expect(page).toHaveURL('/score?id=' + best.id);
   await expect(page.getByRole('region', { name: en['score/ScorePage'].HistoryRecords })).toBeVisible();
   await page.getByRole('button', { name: en['score/ScorePage'].Back, exact: true }).click();

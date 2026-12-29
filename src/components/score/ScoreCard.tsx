@@ -19,6 +19,7 @@ import { useUsername } from '@/hooks/useUserContext';
 import { getLocale, useLanguage } from '@/i18n';
 import { parseRecentTime } from '@/utils/recentActivity';
 import type { Score, ChartScore, ChartLeaderboardResponse, LevelLeaderboardResponse, RecentPlayedData } from '@/types';
+import '@/styles/components/score-card.css';
 
 type UserRank = { rank: number; total: number };
 
@@ -147,7 +148,7 @@ export function ScoreCard({
   return (
     <LazyLoad height={144} offset={300}>
       <div
-        className={`@container marquee-host relative flex gap-3 ${comboGlowClass} ${comboCardClass} p-2.5 border rounded-2xl w-full h-36 overflow-hidden ring-1 ring-transparent hover:ring-white/30 transition-shadow duration-200`}
+        className={`score-card @container marquee-host relative flex gap-3 ${comboGlowClass} ${comboCardClass} p-2.5 border rounded-2xl w-full h-36 overflow-hidden ring-1 ring-transparent hover:ring-white/30 transition-shadow duration-200`}
       >
         <div className="relative self-center h-full @max-[17.5rem]:h-28 aspect-square shrink-0">
           <CoverPic id={score.chartInfo.id} to={'/song?id=' + score.chartInfo.id} radiusClassName="rounded-lg" />
