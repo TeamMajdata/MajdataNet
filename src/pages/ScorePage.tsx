@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { useTranslation } from 'react-i18next';
-import { LuArrowLeft, LuArrowUpRight, LuCircleCheck, LuClock3, LuInfo, LuLink, LuMusic2, LuRotateCw, LuSmartphone } from 'react-icons/lu';
+import { LuArrowLeft, LuArrowUpRight, LuClock3, LuInfo, LuLink, LuMusic2, LuRotateCw, LuSmartphone } from 'react-icons/lu';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import useSWR from 'swr';
@@ -80,9 +80,8 @@ function accuracyDifference(label: string, original: number, computed: number) {
   return { label, original: percent(original), computed: percent(computed) };
 }
 
-function ReplayComparison({ score, result }: { score: ScoreDetails; result?: ReplayResult }) {
+function ReplayComparison({ score, result }: { score: ScoreDetails; result: ReplayResult }) {
   const { t } = useTranslation();
-  if (!result) return <p className="score-note"><LuInfo aria-hidden="true" />{t('score/ScorePage.ReplayHint')}</p>;
   const combo = (value: number) => getComboState(value) || t('score/ScorePage.NoCombo');
   const differences = [
     accuracyDifference('DX', score.acc.dx, result.dx),
@@ -94,32 +93,28 @@ function ReplayComparison({ score, result }: { score: ScoreDetails; result?: Rep
       label: t('score/ScorePage.Combo'), original: combo(score.comboState), computed: combo(result.comboState),
     },
   ].filter(row => row !== null);
-  const matches = differences.length === 0;
+  if (!differences.length) return null;
   return (
     <div role="status">
       <div className="score-note">
-        {matches ? <LuCircleCheck className="text-emerald-300" aria-hidden="true" /> : <LuInfo aria-hidden="true" />}
-        <p className={matches ? 'font-medium text-emerald-200' : 'font-medium text-white/90'}>
-          {matches ? t('score/ScorePage.ReplayMatched') : t('score/ScorePage.ReplayDiff')}
-        </p>
+        <LuInfo aria-hidden="true" />
+        <p className="font-medium text-white/90">{t('score/ScorePage.ReplayDiff')}</p>
       </div>
-      {!matches && (
-        <table className="score-replay-diff" aria-label={t('score/ScorePage.ReplayDiff')}>
-          {differences.map(({ label, original, computed }) => (
-            <tbody key={label}>
-              <tr>
-                <th scope="rowgroup" rowSpan={2}>{label}</th>
-                <th scope="row">{t('score/ScorePage.ReplayOriginal')}</th>
-                <td>{original}</td>
-              </tr>
-              <tr>
-                <th scope="row">{t('score/ScorePage.ReplayComputed')}</th>
-                <td>{computed}</td>
-              </tr>
-            </tbody>
-          ))}
-        </table>
-      )}
+      <table className="score-replay-diff" aria-label={t('score/ScorePage.ReplayDiff')}>
+        {differences.map(({ label, original, computed }) => (
+          <tbody key={label}>
+            <tr>
+              <th scope="rowgroup" rowSpan={2}>{label}</th>
+              <th scope="row">{t('score/ScorePage.ReplayOriginal')}</th>
+              <td>{original}</td>
+            </tr>
+            <tr>
+              <th scope="row">{t('score/ScorePage.ReplayComputed')}</th>
+              <td>{computed}</td>
+            </tr>
+          </tbody>
+        ))}
+      </table>
     </div>
   );
 }
@@ -223,7 +218,7 @@ function ScoreContent({ score }: { score: ScoreDetails }) {
             <ScoreReplay {...replay} cover={coverSrc} onCoverError={onError} result={result} onResult={setResult} />
             <div className="score-play-stats">
               <ScoreMetrics score={score} />
-              <ReplayComparison score={score} result={result} />
+              {result && <ReplayComparison score={score} result={result} />}
             </div>
           </>
         )}

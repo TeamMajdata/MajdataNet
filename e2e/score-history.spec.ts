@@ -220,7 +220,7 @@ for (const size of ['desktop', 'mobile']) {
       replay.playback_record.records.length.toLocaleString(language),
       labels.TimingPress,
     ]);
-    await expect(page.getByText(labels.ReplayMatched)).toBeVisible();
+    await expect(page.locator('.score-play-stats [role=status]')).toHaveCount(0);
     await expect(judgements.getByRole('tab', { name: labels.ReplayComputed })).toHaveAttribute('aria-selected', 'true');
     await expect(judgements.getByRole('table').locator('tfoot td')).toHaveText(['12', '9', '0', '1', '1', '1', '28']);
     await judgements.getByRole('tab', { name: labels.Recorded }).click();
@@ -255,7 +255,7 @@ for (const size of ['desktop', 'mobile']) {
     }));
     await page.goto('/score?id=' + recorded.id);
     await expect(page.locator('.score-replay-meta dd')).toHaveText(['65', '6', mapped ? labels.TimingPress : labels.TimingFrame]);
-    await expect(page.getByText(labels.ReplayMatched)).toBeVisible();
+    await expect(page.locator('.score-play-stats [role=status]')).toHaveCount(0);
     const seek = page.locator('.majview-controls input[type="range"]');
     await expect(seek).toBeEnabled();
     await seek.press('End');
@@ -512,7 +512,8 @@ for (const [scenario, reason, response] of [
     await expect(page.locator('.majview')).toHaveCount(0);
     await expect(page.locator('.score-replay-meta, .score-judgements [role=tablist]')).toHaveCount(0);
     await page.getByRole('button', { name: en['score/ScorePage'].Retry }).click();
-    await expect(page.getByText(en['score/ScorePage'].ReplayMatched)).toBeVisible();
+    await expect(page.locator('.score-replay-meta')).toBeVisible();
+    await expect(page.locator('.score-play-stats [role=status]')).toHaveCount(0);
     await expect(page.locator('.majview-replay')).toHaveText(en['song/MajView'].Replay);
     expect(records).toEqual([recordUrl, recordUrl]);
   });

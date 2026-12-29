@@ -198,7 +198,7 @@ it('compares the original only after replay, exposing differences hidden by four
   const { onResult, ...props } = vi.mocked(ScoreReplay).mock.calls.at(-1)![0];
   expect(props).not.toHaveProperty('acc');
   expect(props).not.toHaveProperty('dxScore');
-  expect(page.querySelector('.score-replay-diff')).toBeNull();
+  expect(page.querySelector('.score-play-stats .score-note, .score-replay-diff')).toBeNull();
   expect(page.textContent).toContain('本次游玩没有可用的判定明细。');
   const result: ReplayResult = {
     ...score.acc, dxScore: score.dxScore, comboState: score.comboState, frames: 5, inputs: 2, inputTimestampJudge: true,
@@ -209,6 +209,7 @@ it('compares the original only after replay, exposing differences hidden by four
     .map(group => [...group.querySelectorAll('th[scope=rowgroup], td')].map(cell => cell.textContent));
 
   act(() => onResult({ ...result, dx: 100.2345000001, classic: 100.5678000001 }));
+  expect(page.querySelector('.score-play-stats [role=status]')?.textContent).toContain('重算与原成绩有差异');
   expect(cells()).toEqual([
     ['DX', '100.2345%', '100.2345000001%'],
     ['Classic', '100.5678%', '100.5678000001%'],
@@ -225,7 +226,7 @@ it('compares the original only after replay, exposing differences hidden by four
   await click(button('记录', page));
   expect(page.querySelector('.score-judgements table')).toBeNull();
   expect(page.textContent).toContain('本次游玩没有可用的判定明细。');
-  expect(page.querySelector('.score-play-stats [role=status]')?.textContent).toContain('重算与原成绩一致');
+  expect(page.querySelector('.score-play-stats [role=status], .score-play-stats .score-note')).toBeNull();
   expect(page.querySelector('.score-replay-diff')).toBeNull();
   act(() => onResult(undefined));
   expect(page.querySelector('.score-judgements [role=tab]')).toBeNull();

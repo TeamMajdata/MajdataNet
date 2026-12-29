@@ -75,9 +75,13 @@
   .score-playback .score-title { font-size: 1.25rem; }
   .score-playback .score-player { align-items: flex-start; gap: .5rem; font-size: .875rem; }
 }
-.score-play-stats { padding: 1.25rem; }
+.score-play-stats { --stat-gap: 1rem; padding: 1.25rem; }
 .score-play-stats .score-metrics { grid-template-columns: 1fr; gap: 0; }
-.score-play-stats .score-metrics > div { padding-bottom: 1rem; border-bottom: 1px solid rgb(255 255 255 / 10%); margin-bottom: 1rem; }
+.score-play-stats .score-metrics > div + div, .score-play-stats > [role=status] {
+  margin-top: var(--stat-gap);
+  border-top: 1px solid rgb(255 255 255 / 10%);
+  padding-top: var(--stat-gap);
+}
 .score-play-stats .score-metrics > div:first-child dd { font-size: 2.125rem; }
 .score-replay-bar, .score-replay-meta, .score-replay-meta > div {
   display: flex;
@@ -125,12 +129,12 @@
 @media (max-width: 55rem) {
   .score-stage { aspect-ratio: 4 / 3; max-height: 78svh; }
   .score-play-stats .score-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: .875rem; }
+  .score-play-stats .score-metrics > div + div { border-top: 0; margin: 0; padding: 0; }
   .score-play-stats .score-metrics > div:first-child dd { font-size: 1.5rem; }
 }
 @media (width > 55rem) and (height < 52rem) {
   .score-playback .score-identity { padding: 1rem; gap: .75rem; }
-  .score-play-stats { padding: 1rem; }
-  .score-play-stats .score-metrics > div { padding-bottom: .625rem; margin-bottom: .625rem; }
+  .score-play-stats { --stat-gap: .625rem; padding: 1rem; }
   .score-play-stats .score-metrics dd { font-size: 1.375rem; }
   .score-play-stats .score-metrics > div:first-child dd { font-size: 1.75rem; }
 }
@@ -144,8 +148,6 @@
   .score-summary .score-metrics, .score-play-stats .score-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem .5rem; }
   .score-summary .score-metrics > div + div { border-left: none; padding: 0; }
   .score-metrics dd, .score-play-stats .score-metrics > div:first-child dd { font-size: clamp(1.125rem, 5.5vw, 1.5rem); }
-  .score-play-stats .score-metrics > div { border-bottom: 0; margin: 0; padding: 0; }
-  .score-play-stats .score-note { border-top: 1px solid rgb(255 255 255 / 12%); margin-top: 1rem; padding-top: .875rem; }
   .score-replay-bar { margin-inline: .125rem; }
   .score-replay-meta { width: 100%; justify-content: space-between; }
   .score-replay-meta > div { flex-direction: column; align-items: flex-start; gap: .125rem; }
