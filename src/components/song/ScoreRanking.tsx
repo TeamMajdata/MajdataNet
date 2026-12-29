@@ -5,10 +5,12 @@ import { endpoints } from '@/config/api';
 import { apiFetcher } from '@/utils/apiClient';
 import { getComboState } from '@/utils/comboUtils';
 import { getMobileScorePlatform } from '@/utils/scorePlatform';
+import { isScoreId } from '@/utils/scoreLookup';
 import SectionLoading from '@/components/ui/SectionLoading';
 import EmptyState from '@/components/ui/EmptyState';
 import { CARD_SURFACE_CLASS } from '@/components/ui/surface';
 import { RANK_BADGE_CLASS } from '@/components/score/rankBadge';
+import ScoreLink from '@/components/score/ScoreLink';
 import UserAvatar from '@/components/user/UserAvatar';
 import type { ChartLeaderboardResponse, ChartScore, ScoreListProps } from '@/types';
 
@@ -34,18 +36,21 @@ function resultStyle(score: ChartScore) {
   return { text: combo || 'Clear', badge: 'bg-white/10 text-white/70', acc: 'text-white' };
 }
 
-function RankingRow({ score, rank }: { score: ChartScore; rank: number }) {
+function RankingRow({ score, rank, showHistory }: { score: ChartScore; rank: number; showHistory: boolean }) {
   const result = resultStyle(score);
   const platform = getMobileScorePlatform(score.userAgent);
+  const columns = showHistory
+    ? 'grid-cols-[1.75rem_minmax(0,1fr)_1rem_3rem_5rem_2rem] @lg:grid-cols-[2rem_minmax(0,1fr)_1.125rem_3rem_5.5rem_5rem]'
+    : 'grid-cols-[2rem_minmax(0,1fr)_1.125rem_3rem_5.5rem]';
   return (
-    <li className="grid grid-cols-[2rem_minmax(0,1fr)_1.125rem_3rem_5.5rem] items-center gap-1 sm:gap-3 hover:bg-white/[0.04] px-2 sm:px-4 py-2.5 transition-colors">
+    <li className={`grid ${columns} items-center gap-1 @xs:gap-1.5 @lg:gap-3 hover:bg-white/[0.04] px-2 @lg:px-4 py-2.5 transition-colors`}>
       {RANK_BADGE_CLASS[rank - 1] ? (
         <span className={`justify-self-start px-1.5 py-0.5 rounded font-bold text-[0.7rem] tabular-nums leading-none ${RANK_BADGE_CLASS[rank - 1]}`}>#{rank}</span>
       ) : (
         <span className="pl-0.5 font-semibold text-white/40 text-xs tabular-nums">#{rank}</span>
       )}
-      <Link to={'/space?id=' + encodeURIComponent(score.player.username)} className="group flex items-center gap-1.5 sm:gap-2.5 min-w-0 no-underline">
-        <UserAvatar username={score.player.username} avatarId={score.player.avatarId} alt="" className="border border-white/15 rounded-full size-8 object-cover shrink-0" />
+      <Link to={'/space?id=' + encodeURIComponent(score.player.username)} className="@container group flex items-center gap-1.5 @lg:gap-2.5 min-w-0 no-underline">
+        <UserAvatar username={score.player.username} avatarId={score.player.avatarId} alt="" className="@max-[5rem]:hidden! border border-white/15 rounded-full size-8 object-cover shrink-0" />
         <span className="font-medium text-white/90 group-hover:text-white text-sm truncate group-hover:underline underline-offset-2">{score.player.nickname || score.player.username}</span>
       </Link>
       {/* 仅标记移动端，桌面和未知平台保留空列以对齐连击状态和达成率。 */}
@@ -54,6 +59,7 @@ function RankingRow({ score, rank }: { score: ChartScore; rank: number }) {
       </span>
       <span className={`justify-self-center px-1.5 py-0.5 rounded font-semibold text-[0.7rem] leading-none ${result.badge}`}>{result.text}</span>
       <strong className={`font-semibold text-sm text-right tabular-nums ${result.acc}`}>{score.acc.toFixed(4)}%</strong>
+      <ScoreLink id={score.id} action="history" subject={score.player.nickname || score.player.username} placement="ranking" />
     </li>
   );
 }
@@ -69,10 +75,11 @@ export function ScoreRanking({ songid, chartLevel }: ScoreListProps) {
   if (isLoading) return <SectionLoading />;
 
   const scores = chartLevel === undefined ? [] : data?.scores?.[chartLevel] ?? [];
+  const showHistory = scores.some(score => isScoreId(score.id));
   // 排行榜跟着页头选中的难度走（页头已经标出选中的难度），人数在页签上
   return scores.length ? (
-    <ol className={`${CARD_SURFACE_CLASS} m-0 p-0 py-1 divide-y divide-white/[0.06] overflow-hidden list-none`}>
-      {scores.map((score, index) => <RankingRow key={score.player.username} score={score} rank={index + 1} />)}
+    <ol className={`@container ${CARD_SURFACE_CLASS} m-0 p-0 py-1 divide-y divide-white/[0.06] overflow-hidden list-none`}>
+      {scores.map((score, index) => <RankingRow key={score.player.username} score={score} rank={index + 1} showHistory={showHistory} />)}
     </ol>
   ) : (
     <EmptyState>{t('song/ScoreRanking.NoRecords')}</EmptyState>

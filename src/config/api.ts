@@ -5,6 +5,8 @@ export const endpoints = {
   info: `${apiroot3}/info`,
   // 成绩排行与统计，统一位于 /api/maiscore 下
   maiscore: {
+    // 最佳成绩与单次成绩共用查询接口，回放由 MajView 使用单次成绩 ID 加载。
+    byId: (scoreId: string) => `${apiroot3}/maiscore/by-id/${encodeURIComponent(scoreId)}`,
     // POST LevelScoreRequest，客户端信息由服务端从请求头读取。
     submitLevel: (levelHash: string) => `${apiroot3}/maiscore/level/${encodeURIComponent(levelHash)}`,
     // 单谱面排行榜，响应 { hash, levelHashes, scores }：levelHashes 固定 7 项，下标为难度序号，

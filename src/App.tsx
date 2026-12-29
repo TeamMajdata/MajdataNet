@@ -7,6 +7,7 @@ import { Helmet, HelmetProvider } from 'react-helmet-async';
 import { UserProvider } from '@/contexts/UserContext';
 import { TooltipProvider, ProtectedRoute, ScrollToTopListener } from '@/components';
 import DownloadManagerHost from '@/components/download/DownloadManagerHost';
+import { supportsMascot } from '@/components/mascot/mascotState';
 import HomePage from './pages/HomePage';
 import { isAuthPath, type AuthLocationState } from './utils/authPaths';
 import './App.css';
@@ -18,6 +19,7 @@ const Live2DMascot = lazy(() => import('./components/mascot/Live2DMascot'));
 const EventsPage = lazy(() => import('./pages/EventsPage'));
 const UserRankingPage = lazy(() => import('./pages/ranking/UserRankingPage'));
 const SongPage = lazy(() => import('./pages/SongPage'));
+const ScorePage = lazy(() => import('./pages/ScorePage'));
 const SpacePage = lazy(() => import('./pages/SpacePage'));
 const EventTagPage = lazy(() => import('./pages/EventTagPage'));
 const SeasonPage = lazy(() => import('./pages/SeasonPage'));
@@ -49,11 +51,11 @@ function RouteFallback() {
 }
 
 /**
- * 桌面端立绘。编辑器要整屏、且左下角就是谱面预览，所以那边不挂。
+ * 桌面端立绘。避开编辑器和成绩页的回放控件。
  */
 function SiteMascot() {
   const { pathname } = useLocation();
-  if (pathname === '/editor') return null;
+  if (!supportsMascot(pathname)) return null;
   return <Live2DMascot />;
 }
 
@@ -82,6 +84,7 @@ function AppRoutes() {
         <Route path="/chart-events" element={<EventsPage />} />
         <Route path="/ranking/user" element={<UserRankingPage />} />
         <Route path="/song" element={<SongPage />} />
+        <Route path="/score" element={<ScorePage />} />
         <Route path="/search" element={<SearchPage />} />
         <Route path="/space" element={<SpacePage />} />
         <Route path="/eventTag" element={<EventTagPage />} />

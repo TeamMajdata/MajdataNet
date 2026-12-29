@@ -1,7 +1,7 @@
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
-import { SWRConfig } from 'swr';
+import { SWRConfig, type Cache } from 'swr';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import UserRating from '@/components/user/UserRating';
 
@@ -15,6 +15,8 @@ function rating() {
     feature: { note: 100.2, peak: 90.1, sweep: 80.3, slide_tricky: 70.4, slide_sequence: 60.5, jack: 50.6, fitted_constant: 13.5 },
     charts: ['chart-a'],
     best: [{
+      id: 'a'.repeat(24),
+      modifications: [{ play_record_id: 'b'.repeat(24), type: 31, hasRecord: true }],
       acc: { dx: 100.5123, classic: 99.1 },
       dxScore: 1200,
       comboState: 2,
@@ -39,7 +41,7 @@ describe('rating on the profile page', () => {
   let container: HTMLDivElement;
   let root: Root;
   let fetchMock: ReturnType<typeof vi.fn<typeof fetch>>;
-  let cache: Map<string, unknown>;
+  let cache: Cache;
 
   beforeEach(() => {
     container = document.createElement('div');
@@ -75,6 +77,9 @@ describe('rating on the profile page', () => {
     expect(container.textContent).toContain('Song A');
     expect(container.textContent).toContain('14+');
     expect(container.textContent).toContain('100.5123');
+    expect(container.querySelector('li > a[href="/song?id=chart-a"]')).not.toBeNull();
+    expect(container.querySelector('li > a[title="最佳成绩历史"]')?.getAttribute('href')).toBe(`/score?id=${'a'.repeat(24)}`);
+    expect(container.querySelector('a a')).toBeNull();
   });
 
   it('renders nothing when no chart could be averaged', async () => {

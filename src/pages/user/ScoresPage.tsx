@@ -1,19 +1,20 @@
 import { useTranslation } from 'react-i18next';
 import SectionLoading from '@/components/ui/SectionLoading';
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useLayoutEffect, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import useSWR from 'swr';
+import { apiFetcher } from '@/utils/apiClient';
 import { endpoints } from '@/config/api';
-import { ScoreCard, PageLayout } from '@/components';
+import { ScoreCard } from '@/components/score/ScoreCard';
+import PageLayout from '@/components/layout/PageLayout';
 import SortMenu from '@/components/ui/SortMenu';
-import Pager from '@/components/ui/Pager';
+import { ScorePager } from '@/components/score/ScoreListControls';
 import { SONG_GRID_CLASS } from '@/components/song/songGrid';
 import type { Score } from '@/types';
 import { ComboState } from '@/types';
 
-const fetcher = async (...args: Parameters<typeof fetch>) =>
-  await fetch(...args).then(async (res) => res.json());
-
-type SortOption = 'timestamp' | 'dxAcc' | 'dxScore' | 'comboState' | 'classicAcc';
+const sortOptions = ['timestamp', 'dxAcc', 'classicAcc', 'dxScore', 'comboState'] as const;
+type SortOption = (typeof sortOptions)[number];
 
 // 24 能被 1/2/3/4 列整除，每页最后一行不会缺卡
 const ITEMS_PER_PAGE = 24;
@@ -73,19 +74,18 @@ const toFilterKey = (comboState: number): ComboStateFilter | null => {
  */
 export default function UserScoresPage() {
   const { t } = useTranslation();
-  const [sortBy, setSortBy] = useState<SortOption>('timestamp');
-  const [currentPage, setCurrentPage] = useState(1);
+  const [params, setParams] = useSearchParams();
+  // 路由切换完成前仍可翻页。连续操作沿用最近一次选择，避免旧渲染覆盖新排序。
+  const latestParams = useRef(params);
+  useLayoutEffect(() => { latestParams.current = params; }, [params]);
+  const sortBy = sortOptions.find(option => option === params.get('sort')) ?? 'timestamp';
+  const requestedPage = Number(params.get('page'));
   const [comboFilter, setComboFilter] = useState<ComboStateFilter[]>(loadComboFilter);
 
   const { data, error, isLoading } = useSWR<Score[]>(
     endpoints.account.scores,
-    fetcher
+    apiFetcher
   );
-
-  // 翻页时滚动到顶部
-  useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, [currentPage]);
 
   // 按 Combo 状态筛选后的数据
   const filteredData = useMemo(() => {
@@ -143,17 +143,30 @@ export default function UserScoresPage() {
 
   // 分页数据
   const totalPages = Math.ceil(sortedData.length / ITEMS_PER_PAGE);
+  const currentPage = Number.isInteger(requestedPage) && requestedPage > 0
+    ? Math.min(requestedPage, totalPages || 1) : 1;
+
+  // 翻页时滚动到顶部
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [currentPage]);
+
   const paginatedData = useMemo(() => {
     const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
     const endIndex = startIndex + ITEMS_PER_PAGE;
     return sortedData.slice(startIndex, endIndex);
   }, [sortedData, currentPage]);
 
-  // 切换排序方式时重置到第一页
-  const handleSortChange = (newSort: SortOption) => {
-    setSortBy(newSort);
-    setCurrentPage(1);
-  };
+  // 进入历史后返回仍停留在原来的排序和页码，不为每次翻页新增浏览器历史。
+  function select(page: number, sort?: SortOption) {
+    const next = new URLSearchParams(latestParams.current);
+    if (sort === 'timestamp') next.delete('sort');
+    else if (sort) next.set('sort', sort);
+    if (page <= 1) next.delete('page');
+    else next.set('page', String(page));
+    latestParams.current = next;
+    setParams(next, { replace: true });
+  }
 
   // 切换筛选条件时重置到第一页，并持久化到 localStorage
   const handleFilterToggle = (filter: ComboStateFilter) => {
@@ -164,10 +177,9 @@ export default function UserScoresPage() {
       saveComboFilter(next);
       return next;
     });
-    setCurrentPage(1);
+    select(1);
   };
 
-  const sortOptions: SortOption[] = ['timestamp', 'dxAcc', 'classicAcc', 'dxScore', 'comboState'];
   const sortLabels: Record<SortOption, string> = {
     timestamp: t("user/scores/ScoresPage.SortByTime"),
     dxAcc: t("user/scores/ScoresPage.SortByDxAcc"),
@@ -252,7 +264,7 @@ export default function UserScoresPage() {
             label={t("user/scores/ScoresPage.SortBy")}
             options={sortOptions.map((option) => sortLabels[option])}
             value={sortOptions.indexOf(sortBy)}
-            onChange={(index) => handleSortChange(sortOptions[index])}
+            onChange={(index) => select(1, sortOptions[index])}
           />
         </div>
 
@@ -267,7 +279,7 @@ export default function UserScoresPage() {
             <div className={SONG_GRID_CLASS}>
               {paginatedData.map((score) => (
                 <ScoreCard
-                  key={score.levelHash || `${score.hash}-${score.timestamp}`}
+                  key={score.id || score.levelHash || `${score.hash}-${score.timestamp}`}
                   score={score}
                   showComboEffects={true}
                   showRank={true}
@@ -275,16 +287,7 @@ export default function UserScoresPage() {
               ))}
             </div>
 
-            {totalPages > 1 && (
-              <div className="flex justify-center mt-8 sm:mt-10">
-                <Pager
-                  page={currentPage - 1}
-                  hasNext={currentPage < totalPages}
-                  onPageChange={(next) => setCurrentPage(Math.min(totalPages, next + 1))}
-                  totalPages={totalPages}
-                />
-              </div>
-            )}
+            <ScorePager page={currentPage - 1} totalPages={totalPages} onPageChange={(next) => select(next + 1)} />
           </>
         )}
       </div>

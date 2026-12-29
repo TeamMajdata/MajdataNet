@@ -2,6 +2,7 @@
  * 成绩相关类型定义
  */
 
+import type { PlaybackRecord } from '@majdata/majview/replay';
 import type { ComboState } from './enums';
 import type { OnlineMaiChart } from './song';
 import type { UserBrief, UserInfo } from './user';
@@ -11,15 +12,22 @@ interface Accuracy {
   classic: number;
 }
 
-/** 提交时只传成绩，userAgent 来自 HTTP 请求头。 */
+/** 可随成绩提交本局录制，userAgent 来自 HTTP 请求头。 */
 interface ScoreSubmission {
   acc?: Partial<Accuracy>;
   dxScore?: number;
   comboState?: ComboState;
+  playback_record?: PlaybackRecord | null;
 }
 
 export interface LevelScoreRequest extends ScoreSubmission {
   chartId: string;
+}
+
+/** POST maiscore/level/{levelHash} 返回最佳成绩和本次游玩的 ID。 */
+export interface LevelScoreResponse {
+  id: string;
+  play_record_id: string;
 }
 
 export interface ChartScoreRequest extends ScoreSubmission {
@@ -27,8 +35,59 @@ export interface ChartScoreRequest extends ScoreSubmission {
   chartLevel: number;
 }
 
+/** 可按位组合。首次建立最佳成绩通常为 31，迁移后的记录不一定包含 Initial。 */
+export const ScoreModificationType = {
+  DXAccuracy: 1,
+  ClassicAccuracy: 2,
+  DXScore: 4,
+  ComboState: 8,
+  Initial: 16,
+} as const;
+
+export interface ScoreModification {
+  /** 这一次游玩的成绩 ID，同时用于查询单次成绩和回放。 */
+  play_record_id: string;
+  type: number;
+  hasRecord: boolean;
+}
+
+interface BestScoreHistory {
+  /** 最佳成绩 ID，不能直接用于回放。旧版列表可能不提供历史字段。 */
+  id?: string;
+  /** 按更新顺序排列。早期成绩可能没有可追溯的游玩，返回空数组。 */
+  modifications?: ScoreModification[];
+}
+
+interface ScoreDetailsBase {
+  id: string;
+  playerId: string;
+  levelHash: string;
+  chartId: string;
+  acc: Accuracy;
+  dxScore: number;
+  comboState: number;
+  timestamp: string;
+  userAgent?: string | null;
+}
+
+export interface BestScoreDetails extends ScoreDetailsBase {
+  modifications: ScoreModification[];
+  hasRecord?: never;
+}
+
+export interface PlayScoreDetails extends ScoreDetailsBase {
+  hasRecord: boolean;
+  /** 单次成绩才有各类音符的判定分布。旧记录可能没有上传。 */
+  detail?: Record<'tap' | 'hold' | 'slide' | 'touch' | 'break', Record<string, number>> | null;
+  judge_style?: number | null;
+  modifications?: never;
+}
+
+/** GET maiscore/by-id/{scoreId}。只有单次成绩的 id 才能标识回放。 */
+export type ScoreDetails = BestScoreDetails | PlayScoreDetails;
+
 /** 单曲榜与难度榜共用的 ScoreSummary。 */
-export interface ChartScore {
+export interface ChartScore extends BestScoreHistory {
   player: UserInfo;
   acc: number;
   comboState: ComboState | number;
@@ -63,6 +122,9 @@ export interface ScoreData {
 
 // 最近游玩数据接口
 export interface RecentPlayedData {
+  /** 单次成绩 ID，旧版最近游玩列表可能不提供。 */
+  id?: string;
+  hasRecord?: boolean;
   chartId: string;
   title: string;
   artist: string;
@@ -78,7 +140,7 @@ export interface RecentPlayedData {
 }
 
 /** 个人成绩与 B50 的 OnlineMaiScore。 */
-export interface Score {
+export interface Score extends BestScoreHistory {
   acc: Accuracy;
   dxScore: number;
   comboState: ComboState | number;

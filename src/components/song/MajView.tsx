@@ -1,6 +1,7 @@
 import Player, { MajViewHost, type MajViewLabel, type MajViewProps, type SpeedMenuProps } from '@majdata/majview';
 import { useTranslation } from 'react-i18next';
 import SortMenu from '@/components/ui/SortMenu';
+import { apiroot3 } from '@/config/api';
 import { editorError, editorLog } from '@/utils/editorLog';
 
 // 静态映射同时供 TypeScript 和站点的 i18n 检查使用。翻译切换不会重建播放器。
@@ -51,7 +52,7 @@ function SpeedMenu(props: SpeedMenuProps) {
   return <SortMenu {...props} compact icon={null} placement="up" />;
 }
 
-export default function MajView(props: MajViewProps) {
+export default function MajView({ replayApiBase = apiroot3, ...props }: MajViewProps) {
   const { t } = useTranslation();
   return (
     <MajViewHost.Provider value={{
@@ -60,7 +61,7 @@ export default function MajView(props: MajViewProps) {
       log: editorLog,
       error: editorError,
     }}>
-      <Player {...props} />
+      <Player {...props} replayApiBase={replayApiBase} />
     </MajViewHost.Provider>
   );
 }

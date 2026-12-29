@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { ToastContainer, cssTransition } from 'react-toastify';
 import { FaDiscord, FaGithub, FaQq } from 'react-icons/fa';
 import 'react-toastify/dist/ReactToastify.css';
@@ -8,7 +8,7 @@ import AmbientBackground from './AmbientBackground';
 import { useLogoEasterEgg } from '@/components/header/useLogoEasterEgg';
 import FloatingButtons from './FloatingButtons';
 import ToastIcon from '@/components/ui/ToastIcon';
-import { updateMascotPreferences, useMascotPreferences } from '@/components/mascot/mascotState';
+import { supportsMascot, updateMascotPreferences, useMascotPreferences } from '@/components/mascot/mascotState';
 import { useEffect, useSyncExternalStore } from 'react';
 import { markBooted } from '@/utils/boot';
 import type { PageLayoutProps } from '@/types';
@@ -41,6 +41,7 @@ export default function PageLayout({
 }: PageLayoutProps) {
   const { t } = useTranslation();
   const logoEasterEgg = useLogoEasterEgg();
+  const { pathname } = useLocation();
   const mascotHidden = useMascotPreferences().hidden === true;
   const desktop = useSyncExternalStore(subscribeDesktop, () => window.matchMedia(DESKTOP_QUERY).matches, () => false);
   // 第一个页面出来了：之后的整页加载改用带页头页脚的版本（见 PageLoading）
@@ -61,6 +62,8 @@ export default function PageLayout({
       {/* 内容和页脚排成一列并撑满窗口：内容少时页脚贴在窗口底部，内容多时跟在内容后面 */}
       <div className="flex flex-col min-h-[calc(100dvh-var(--content-top-spacing-large))]">
       <main className={`flex-1 mx-auto mt-3 sm:mt-4 px-3 sm:px-4 w-full max-w-7xl min-w-0 ${centered ? 'flex flex-col justify-center' : ''} ${className}`}>{children}</main>
+
+      <FloatingButtons />
 
       {/* Footer */}
       {showFooter && (
@@ -102,7 +105,7 @@ export default function PageLayout({
                   {t("shared/PageLayout.MiniGame")}
                 </Link>
                 {/* 小小蓝白被右键隐藏后，从这里重新召唤 */}
-                {mascotHidden && desktop && (
+                {mascotHidden && desktop && supportsMascot(pathname) && (
                   <button
                     type="button"
                     data-testid="mascot-show"
@@ -123,9 +126,6 @@ export default function PageLayout({
         </footer>
       )}
       </div>
-
-      {/* Floating Buttons */}
-      <FloatingButtons />
 
       {/* Toast Container */}
       <ToastContainer

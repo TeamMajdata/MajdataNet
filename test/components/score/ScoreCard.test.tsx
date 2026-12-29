@@ -4,15 +4,13 @@ import { MemoryRouter } from 'react-router-dom';
 import { SWRConfig } from 'swr';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ScoreCard } from '@/components/score/ScoreCard';
+import RecentPlayedWidget from '@/components/user/RecentPlayedWidget';
 import type { Score } from '@/types';
 
-vi.mock('@/components', () => ({
-  CoverPic: () => null,
-  Levels: () => null,
-  LazyLoad: ({ children }: { children: ReactNode }) => <>{children}</>,
-}));
-vi.mock('@/components/user/UserAvatar', () => ({ default: () => null }));
-vi.mock('@/hooks', () => ({ useUsername: () => 'Alice' }));
+vi.mock('@/components/ui/LazyLoad', () => ({ default: ({ children }: { children: ReactNode }) => <>{children}</> }));
+vi.mock('@/components/ui/CoverPic', () => ({ default: () => null }));
+vi.mock('@/components/score/Levels', () => ({ default: () => null }));
+vi.mock('@/hooks/useUserContext', () => ({ useUsername: () => 'Alice' }));
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const LEVEL_HASH = '0123456789abcdef'.repeat(4);
@@ -48,6 +46,40 @@ async function render(component: ReactNode) {
 }
 const requestedUrls = () => fetchMock.mock.calls.map(([url]) => url);
 const rankBadge = () => container.querySelector('span[title^="#"]');
+
+describe('score entry points', () => {
+  it('links personal scores to their best history, even if the first modification has a replay', async () => {
+    const id = 'a'.repeat(24);
+    const modifications = [{ play_record_id: 'b'.repeat(24), type: 31, hasRecord: true }];
+    await render(<ScoreCard score={{ ...makeScore(), id, modifications }} />);
+    const history = container.querySelector('a[title="最佳成绩历史"]');
+    expect(history?.getAttribute('href')).toBe(`/score?id=${id}`);
+    expect(container.querySelector('a[title="查看回放"]')).toBeNull();
+    expect(container.querySelector(`a[href="/song?id=${CHART_ID}"]`)).not.toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('keeps replays separate from details for recent plays of the same song, skipping unsupported IDs', async () => {
+    const play = { chartId: CHART_ID, title: 'Song', artist: 'A', uploader: 'U', designer: 'D', level: 3, difficulty: '13+', acc: 99, comboState: 1 };
+    const replay = '1'.repeat(24);
+    const details = '2'.repeat(24);
+    fetchMock.mockResolvedValueOnce(Response.json([
+      { ...play, id: replay, hasRecord: true },
+      { ...play, id: details, hasRecord: false },
+      { ...play, id: 'bad-id', hasRecord: true },
+      play,
+    ])).mockResolvedValueOnce(Response.json({ scores: [] }));
+    await render(<RecentPlayedWidget username="Alice" />);
+
+    const links = Array.from(container.querySelectorAll<HTMLAnchorElement>('a[href^="/score"]'));
+    expect(links.map(a => [a.title, a.getAttribute('href')])).toEqual([
+      ['查看回放', `/score?id=${replay}`],
+      ['单次成绩', `/score?id=${details}`],
+    ]);
+    expect(links[0].querySelector('svg')).not.toBeNull();
+    expect(requestedUrls()).toEqual(['/api3/api/account/recent?username=Alice', `/api3/api/maiscore/leaderboard/chart/by-id/${CHART_ID}`]);
+  });
+});
 
 describe('ScoreCard rank', () => {
   it('reads the rank from the level leaderboard when the score has a level hash', async () => {

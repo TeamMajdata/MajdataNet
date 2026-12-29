@@ -14,8 +14,11 @@ export default function FloatingButtons() {
   // 按 pathname 直接隐藏（而不是等编辑器页面挂载完），这样懒加载切换过去的过程中也不会残留上一页的按钮。
   if (pathname === '/editor') return null;
 
+  // 成绩页两侧没有足够留白时，按钮随正文排在页脚前，不遮住回放全屏键和历史行操作。
+  const placement = pathname === '/score' ? 'max-[77rem]:static max-[77rem]:flex-row max-[77rem]:justify-center' : '';
+
   return (
-    <div className="right-3 sm:right-4 md:right-6 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] sm:bottom-4 md:bottom-6 z-100 fixed flex flex-col items-center gap-2 md:gap-3">
+    <div className={`right-3 sm:right-4 md:right-6 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] sm:bottom-4 md:bottom-6 z-100 fixed flex flex-col items-center gap-2 md:gap-3 ${placement}`}>
       {/* Download Manager */}
       <DownloadManagerButton />
 
