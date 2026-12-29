@@ -165,6 +165,10 @@ it('keeps the recorded and recalculated counts separate while switching and reco
   expect(visible()).toEqual(['grade-perfect', 'grade-critical']);
   await click(button('Good', panel));
   expect(visible()).toEqual(['grade-good', 'grade-perfect', 'grade-critical']);
+  const perfect = plot.querySelector('circle.grade-perfect');
+  await click(button('Good', panel));
+  expect(plot.querySelector('circle.grade-perfect')).toBe(perfect);
+  await click(button('Good', panel));
   await click(button('判定详情', panel));
   expect(button('重算', panel).getAttribute('aria-selected')).toBe('true');
   expect(button('Tap', panel).getAttribute('aria-expanded')).toBe('true');

@@ -8,6 +8,7 @@ const height = 360;
 const y = (delta: number) => 12 + (150 - Math.max(-150, Math.min(150, delta))) * height / 300;
 const signed = (value: number) => (value > 0 ? '+' : '') + value;
 type Point = ReplayTiming['points'][number];
+type IndexedPoint = [index: number, point: Point];
 
 function chartTime(seconds: number, precise = false) {
   const ms = Math.round(Math.abs(seconds) * 1000);
@@ -28,10 +29,10 @@ function DeltaAxis() {
 }
 
 // Keep the point layer stable while inspecting an individual hit.
-const Points = memo(function Points({ points, start, duration }: Pick<ReplayTiming, 'points' | 'start'> & { duration: number }) {
+const Points = memo(function Points({ points, start, duration }: { points: IndexedPoint[]; start: number; duration: number }) {
   return (
     <g className="score-scatter-points">
-      {points.map(({ time, deltaMs, band }, index) => (
+      {points.map(([index, { time, deltaMs, band }]) => (
         <circle key={index} cx={(time - start) / duration * 100 + '%'} cy={y(deltaMs)} r="2.75" className={'grade-' + band} />
       ))}
     </g>
@@ -42,9 +43,9 @@ export default function ScoreScatter({ timing, hiddenBands }: { timing: ReplayTi
   const { t } = useTranslation();
   const [selected, setSelected] = useState<Point>();
   const { start, end } = timing;
-  const points = useMemo(() => hiddenBands.length
-    ? timing.points.filter(point => !hiddenBands.includes(point.band))
-    : timing.points, [timing.points, hiddenBands]);
+  // Keep the original keys so a remaining circle never transitions from a hidden note's position or color.
+  const points = useMemo(() => Array.from(timing.points.entries())
+    .filter(([, point]) => !hiddenBands.includes(point.band)), [timing.points, hiddenBands]);
   if (selected && hiddenBands.includes(selected.band)) setSelected(undefined);
   if (!timing.points.length) return <p className="score-note px-4 sm:px-5 pb-5">{t('score/ScorePage.ScatterEmpty')}</p>;
 
@@ -62,7 +63,7 @@ export default function ScoreScatter({ timing, hiddenBands }: { timing: ReplayTi
     const px = event.clientX - left, py = event.clientY - top;
     let nearest: Point | undefined;
     let distance = (event.pointerType === 'touch' ? 18 : 9) ** 2;
-    for (const point of points) {
+    for (const [, point] of points) {
       const dx = (point.time - start) / duration * width - px;
       const squared = dx * dx + (y(point.deltaMs) - py) ** 2;
       if (squared <= distance) {
