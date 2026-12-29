@@ -591,8 +591,6 @@
     "Replay": "Watch replay",
     "ReplayComputed": "Recalculated",
     "ReplayDiff": "Replay differs from the original",
-    "ReplayFrames": "Frames",
-    "ReplayInputs": "Input events",
     "ReplayInvalid": "The replay data could not be read.",
     "ReplayMissing": "This replay is no longer available.",
     "ReplayOriginal": "Original",
@@ -603,9 +601,6 @@
     "Scatter": "Scatter plot",
     "ScatterEmpty": "No Tap hits or Hold head timings are available for this replay.",
     "ScoreLoadFailed": "Could not load this score",
-    "Timing": "Hit timing",
-    "TimingFrame": "Processing frame",
-    "TimingPress": "Press time preferred",
     "Total": "Total",
     "Touch": "Touch sensors",
     "UnknownPlayer": "Unknown player"

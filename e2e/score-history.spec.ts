@@ -213,13 +213,8 @@ for (const size of ['desktop', 'mobile']) {
     await expect(board.locator('.majview-counter-top')).toContainText(/DX Score[1-9]/);
     await board.getByRole('button', { name: viewer.Pause, exact: true }).click();
     await expect(play).toBeEnabled();
-    const metadata = page.locator('.score-replay-meta');
-    await expect(metadata.locator('dt')).toHaveText([labels.ReplayFrames, labels.ReplayInputs, labels.Timing]);
-    await expect(metadata.locator('dd')).toHaveText([
-      replay.playback_record.frames.length.toLocaleString(language),
-      replay.playback_record.records.length.toLocaleString(language),
-      labels.TimingPress,
-    ]);
+    await expect(page.locator('.score-replay-bar > span')).toHaveText([labels.Touch, labels.Button]);
+    await expect(page.locator('.score-replay-bar dl')).toHaveCount(0);
     await expect(page.locator('.score-play-stats [role=status]')).toHaveCount(0);
     await expect(judgements.getByRole('tab', { name: labels.ReplayComputed })).toHaveAttribute('aria-selected', 'true');
     await expect(judgements.getByRole('table').locator('tfoot td')).toHaveText(['12', '9', '0', '1', '1', '1', '28']);
@@ -254,7 +249,7 @@ for (const size of ['desktop', 'mobile']) {
       contentType: 'text/plain', body: '&first=0\n&inote_4=(120){4},,1,2h[4:2],,,3b,,E',
     }));
     await page.goto('/score?id=' + recorded.id);
-    await expect(page.locator('.score-replay-meta dd')).toHaveText(['65', '6', mapped ? labels.TimingPress : labels.TimingFrame]);
+    await expect(page.getByRole('tab', { name: labels.ReplayComputed, exact: true })).toBeVisible();
     await expect(page.locator('.score-play-stats [role=status]')).toHaveCount(0);
     const seek = page.locator('.majview-controls input[type="range"]');
     await expect(seek).toBeEnabled();
@@ -354,7 +349,6 @@ for (const size of ['desktop', 'mobile']) {
     const status = page.locator('.score-play-stats [role="status"]');
     await expect(status).toContainText(labels.ReplayDiff);
     await expect(status.locator('tbody td')).toHaveText(['288', '192']);
-    await expect(page.locator('.score-replay-meta dd')).toHaveText(['1,272', '192', labels.TimingFrame]);
     const seek = page.locator('.majview-controls input[type="range"]');
     // Score computation can finish before WebGL and the transport controls are ready.
     await expect(seek).toBeEnabled();
@@ -408,7 +402,6 @@ for (const size of ['desktop', 'mobile']) {
     await expect(page.getByRole('img', { name: labels.Scatter })).toBeVisible();
     await gold.click();
     await expect(hits).toHaveCount(96);
-    await expect(page.locator('.score-replay-meta dd')).toHaveText(['1,272', '192', labels.TimingFrame]);
     expect(requests).toEqual([recordUrl]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
@@ -510,9 +503,9 @@ for (const [scenario, reason, response] of [
     await page.goto('/score?id=' + recorded.id);
     await expect(page.getByText(en['score/ScorePage'][reason])).toBeVisible();
     await expect(page.locator('.majview')).toHaveCount(0);
-    await expect(page.locator('.score-replay-meta, .score-judgements [role=tablist]')).toHaveCount(0);
+    await expect(page.locator('.score-replay-bar, .score-judgements [role=tablist]')).toHaveCount(0);
     await page.getByRole('button', { name: en['score/ScorePage'].Retry }).click();
-    await expect(page.locator('.score-replay-meta')).toBeVisible();
+    await expect(page.getByRole('tab', { name: en['score/ScorePage'].ReplayComputed, exact: true })).toBeVisible();
     await expect(page.locator('.score-play-stats [role=status]')).toHaveCount(0);
     await expect(page.locator('.majview-replay')).toHaveText(en['song/MajView'].Replay);
     expect(records).toEqual([recordUrl, recordUrl]);

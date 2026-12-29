@@ -585,8 +585,6 @@
     "Replay": "リプレイを見る",
     "ReplayComputed": "再計算",
     "ReplayDiff": "再計算結果と元のスコアに差があります",
-    "ReplayFrames": "記録フレーム数",
-    "ReplayInputs": "入力数",
     "ReplayInvalid": "リプレイデータを読み込めませんでした。",
     "ReplayMissing": "このプレイのリプレイが見つかりません。",
     "ReplayOriginal": "元のスコア",
@@ -597,9 +595,6 @@
     "Scatter": "散布図",
     "ScatterEmpty": "このリプレイには Tap または Hold 始点の判定データがありません。",
     "ScoreLoadFailed": "スコアを読み込めませんでした",
-    "Timing": "判定タイミング",
-    "TimingFrame": "処理フレーム",
-    "TimingPress": "押下時刻を優先",
     "Total": "合計",
     "Touch": "タッチセンサー",
     "UnknownPlayer": "不明なプレイヤー"

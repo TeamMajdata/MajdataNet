@@ -215,7 +215,7 @@ function ScoreContent({ score }: { score: ScoreDetails }) {
         </div>
         {replay && (
           <>
-            <ScoreReplay {...replay} cover={coverSrc} onCoverError={onError} result={result} onResult={setResult} />
+            <ScoreReplay {...replay} cover={coverSrc} onCoverError={onError} onResult={setResult} />
             <div className="score-play-stats">
               <ScoreMetrics score={score} />
               {result && <ReplayComparison score={score} result={result} />}

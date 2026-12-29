@@ -585,8 +585,6 @@
     "Replay": "查看回放",
     "ReplayComputed": "重算",
     "ReplayDiff": "重算与原成绩有差异",
-    "ReplayFrames": "录制帧数",
-    "ReplayInputs": "输入记录数",
     "ReplayInvalid": "无法读取回放数据",
     "ReplayMissing": "找不到这次游玩的回放",
     "ReplayOriginal": "原成绩",
@@ -597,9 +595,6 @@
     "Scatter": "散点图",
     "ScatterEmpty": "本次回放没有可用的 Tap 或 Hold 头判数据。",
     "ScoreLoadFailed": "成绩加载失败",
-    "Timing": "点击判定",
-    "TimingFrame": "处理帧",
-    "TimingPress": "按下时刻优先",
     "Total": "合计",
     "Touch": "触区",
     "UnknownPlayer": "未知玩家"
