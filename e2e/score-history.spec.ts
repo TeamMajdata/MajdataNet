@@ -315,8 +315,11 @@ for (const size of ['desktop', 'mobile']) {
     const tab = page.getByRole('tab', { name: labels.Recorded, exact: true });
     const computed = page.getByRole('tab', { name: labels.ReplayComputed, exact: true });
     await expect(tab).toHaveAttribute('aria-selected', 'true');
+    await expect(breakdown.getByRole('columnheader', { name: 'Critical', exact: true })).toHaveCSS('text-align', 'center');
     const tap = breakdown.getByRole('row', { name: /^Tap / });
     await expect(tap.locator('td')).toHaveText(['96', '96', '0', '0', '0', '0', '288']);
+    await expect(tap.locator('td').nth(1)).toHaveCSS('text-align', 'center');
+    await expect(breakdown.locator('tfoot td').nth(1)).toHaveCSS('text-align', 'center');
     await expect(page.getByText('96 × 3 + 0 × 2 + 0 = 288')).toBeVisible();
     await tap.getByRole('button').click();
     await expect(breakdown.getByText('Late Perfect 2nd').locator('+ dd')).toHaveText('0');

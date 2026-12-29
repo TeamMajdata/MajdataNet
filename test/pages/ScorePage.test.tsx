@@ -73,6 +73,7 @@ it('shows the recorded grades on a single play without a replay or available cha
   expect(ScoreReplay).not.toHaveBeenCalled();
   const panel = page.querySelector('.score-judgements')!;
   expect(panel.querySelector('[role=tab]')).toBeNull();
+  expect(panel.querySelector('.grade-critical')?.getAttribute('aria-label')).toBe('Critical');
   expect([...panel.querySelectorAll('tbody tr, tfoot tr')].map(row =>
     [...row.querySelectorAll('th, td')].map(cell => cell.textContent))).toEqual([
     ['Tap', '13', '7', '0', '2', '0', '4', '23'],
@@ -85,8 +86,9 @@ it('shows the recorded grades on a single play without a replay or available cha
   expect(panel.textContent).toContain('7 × 3 + 3 × 2 + 3 = 30');
   await click(button('Tap', panel));
   const counts = () => Object.fromEntries([...panel.querySelectorAll('dt')].map(dt => [dt.textContent, dt.nextElementSibling?.textContent]));
-  expect(Object.keys(counts())).toHaveLength(15);
-  expect(counts()).toMatchObject({ 'Critical Perfect': '7', 'Late Great 2nd': '2', Miss: '1', 'Too Fast': '3' });
+  expect([...panel.querySelectorAll('dl:first-child dt')].map(dt => dt.textContent)).toEqual(['Miss', 'Too Fast']);
+  expect(Object.keys(counts())).toHaveLength(14);
+  expect(counts()).toMatchObject({ 'Late Great 2nd': '2', Miss: '1', 'Too Fast': '3' });
   await click(button('Break', panel));
   expect(counts()).toMatchObject({ 'Fast Perfect 3rd': '2', 'Late Great 2nd': '0' });
   await click(button('Break', panel));

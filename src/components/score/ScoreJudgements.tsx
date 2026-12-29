@@ -11,7 +11,7 @@ type Row = ReplayBreakdown[Kind];
 type Source = 'recorded' | 'computed';
 
 const bands = [
-  ['critical', 'Critical Perfect', 'CP'],
+  ['critical', 'Critical', 'C'],
   ['perfect', 'Perfect', 'P'],
   ['great', 'Great', 'GR'],
   ['good', 'Good', 'GD'],
@@ -31,7 +31,6 @@ function GradeDetail({ row }: { row: JudgeInfo }) {
   return (
     <div className="score-grade-detail">
       <dl>
-        <div><dt>Critical Perfect</dt><dd>{row.perfect}</dd></div>
         <div><dt>Miss</dt><dd>{row.miss}</dd></div>
         <div><dt>Too Fast</dt><dd>{row.tooFast}</dd></div>
       </dl>

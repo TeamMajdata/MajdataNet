@@ -171,7 +171,7 @@
 .score-judgement-scroll { overflow-x: auto; }
 .score-judgements table {
   width: 100%;
-  text-align: right;
+  text-align: center;
   font-size: .9375rem;
   white-space: nowrap;
 }
@@ -258,6 +258,6 @@
   .score-stage .majview:not(:fullscreen) .majview-controls > div > button { width: 1.875rem; }
   .score-judgements :is(th, td) { padding-inline: .125rem; }
   .score-judgements th:first-child { padding-left: .5rem; }
-  .score-grade-detail { font-size: .6875rem; }
+  .score-judgements :is(th, td), .score-judgements thead th, .score-grade-detail { font-size: .6875rem; }
   .score-dx-formula { justify-content: flex-start; }
 }
