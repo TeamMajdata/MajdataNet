@@ -86,7 +86,9 @@ it('shows the recorded grades on a single play without a replay or available cha
   expect(panel.textContent).toContain('7 × 3 + 3 × 2 + 3 = 30');
   await click(button('Tap', panel));
   const counts = () => Object.fromEntries([...panel.querySelectorAll('dt')].map(dt => [dt.textContent, dt.nextElementSibling?.textContent]));
-  expect([...panel.querySelectorAll('dl:first-child dt')].map(dt => dt.textContent)).toEqual(['Miss', 'Too Fast']);
+  const groups = panel.querySelectorAll('.score-grade-detail dl');
+  expect([...groups].map(group => group.querySelector('dt')?.textContent)).toEqual(['Fast Perfect 2nd', 'Late Perfect 2nd', 'Miss']);
+  expect([...groups[2].querySelectorAll('dt')].map(dt => dt.textContent)).toEqual(['Miss', 'Too Fast']);
   expect(Object.keys(counts())).toHaveLength(14);
   expect(counts()).toMatchObject({ 'Late Great 2nd': '2', Miss: '1', 'Too Fast': '3' });
   await click(button('Break', panel));

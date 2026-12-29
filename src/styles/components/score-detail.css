@@ -199,8 +199,8 @@
 .score-grade-detail dl > div { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; }
 .score-grade-detail dl > div + div { margin-top: .375rem; }
 .score-grade-detail dt { color: rgb(255 255 255 / 72%); }
-.score-grade-detail dl:nth-child(2) span { color: #93c5fd; }
-.score-grade-detail dl:nth-child(3) span { color: #fda4af; }
+.score-grade-detail [data-timing="Fast"] span { color: #93c5fd; }
+.score-grade-detail [data-timing="Late"] span { color: #fda4af; }
 .score-judgements tfoot { background: rgb(125 211 252 / 6%); font-weight: 600; }
 .score-judgements tbody tr.score-note-row td:last-child,
 .score-judgements tfoot td:last-child, .score-dx-formula strong { font-weight: 650; color: #bae6fd; }
@@ -223,10 +223,9 @@
   .score-note-row svg { width: .875rem; height: .875rem; }
   .score-judgements .score-grade-cell:last-child { padding: .875rem .75rem; }
   .score-grade-detail { grid-template-columns: repeat(2, 1fr); gap: .75rem; font-size: .75rem; }
-  .score-grade-detail dl:first-child { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: .375rem; }
-  .score-grade-detail dl:first-child > div { margin: 0; gap: .25rem; }
-  .score-grade-detail dl:nth-child(2) { padding: 0; border: 0; }
-  .score-grade-detail dl:last-child { padding-left: .75rem; }
+  .score-grade-detail dl + dl { padding-left: .75rem; }
+  .score-grade-detail .score-grade-misses { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, 1fr); gap: .75rem; padding: 0; border: 0; }
+  .score-grade-detail .score-grade-misses > div { margin: 0; }
   .score-dx-formula { padding: .75rem .875rem; font-size: .8125rem; gap: .375rem; }
 }
 
@@ -250,7 +249,7 @@
 }
 @media (width < 24rem) {
   .score-judgements :is(th, td) { padding-inline: .1875rem; }
-  .score-grade-detail dl:last-child { padding-left: 0; border-left: 0; }
+  .score-grade-detail dl + dl { padding-left: 0; border-left: 0; }
   .score-grade-detail dl > div { gap: .25rem; }
 }
 @media (width <= 22rem) {

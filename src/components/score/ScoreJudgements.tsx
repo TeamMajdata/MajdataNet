@@ -30,12 +30,8 @@ const timingGrades = [
 function GradeDetail({ row }: { row: JudgeInfo }) {
   return (
     <div className="score-grade-detail">
-      <dl>
-        <div><dt>Miss</dt><dd>{row.miss}</dd></div>
-        <div><dt>Too Fast</dt><dd>{row.tooFast}</dd></div>
-      </dl>
       {(['Fast', 'Late'] as const).map(timing => (
-        <dl key={timing}>
+        <dl key={timing} data-timing={timing}>
           {timingGrades.map(([grade, fast, late]) => (
             <div key={grade}>
               <dt><span>{timing}</span> {grade}</dt>
@@ -44,6 +40,10 @@ function GradeDetail({ row }: { row: JudgeInfo }) {
           ))}
         </dl>
       ))}
+      <dl className="score-grade-misses">
+        <div><dt>Miss</dt><dd>{row.miss}</dd></div>
+        <div><dt>Too Fast</dt><dd>{row.tooFast}</dd></div>
+      </dl>
     </div>
   );
 }
