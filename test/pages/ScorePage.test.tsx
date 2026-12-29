@@ -116,6 +116,9 @@ it('keeps the recorded and recalculated counts separate while switching and reco
   const result: ReplayResult = {
     ...score.acc, dxScore: 1904, comboState: 2, frames: 5, inputs: 2, inputTimestampJudge: true,
     ...recordedJudgements({ tap: { perfect: 634, fastPerfect2nd: 1 } })!,
+    timing: { start: -5, end: 95, points: [
+      { time: -5, deltaMs: -150 }, { time: 0, deltaMs: 0 }, { time: 45, deltaMs: 33 }, { time: 95, deltaMs: 150 },
+    ] },
   };
   act(() => onResult(result));
   expect(page.querySelector('.score-play-stats details')).toBeNull();
@@ -125,11 +128,34 @@ it('keeps the recorded and recalculated counts separate while switching and reco
   expect(panel.textContent).toContain('634 × 3 + 1 × 2 + 0 = 1904');
   expect(panel.textContent).toContain('Fast Perfect 2nd1');
   expect(page.querySelector('.score-metrics')?.textContent).toContain('1905');
+  await click(button('散点图', panel));
+  expect(panel.querySelector('table')).toBeNull();
+  expect(panel.querySelectorAll('[role=tablist]')).toHaveLength(1);
+  const plot = panel.querySelector('svg[role=img]')!;
+  expect([...plot.querySelectorAll('text')].map(label => label.textContent)).toEqual(['0', '30', '60', '90']);
+  expect(plot.querySelector('g.is-origin line')?.getAttribute('x1')).toBe('5%');
+  const labels = [...panel.querySelectorAll('.score-scatter-grid > svg text')];
+  expect(labels.map(label => label.textContent)).toEqual(['+150', '+100', '+50', '+33', '+16', '0', '-16', '-33', '-50', '-100', '-150']);
+  expect(labels.map(label => label.getAttribute('y'))).toEqual([...plot.querySelectorAll(':scope > line')].map(line => line.getAttribute('y1')));
+  const dots = [...plot.querySelectorAll('circle')];
+  expect(dots.map(dot => dot.getAttribute('cx'))).toEqual(['0%', '5%', '50%', '100%']);
+  const [bottom, zero, late, top] = dots.map(dot => Number(dot.getAttribute('cy')));
+  expect(bottom).toBeGreaterThan(top);
+  expect(zero).toBe((bottom + top) / 2);
+  expect((zero - late) / (zero - top)).toBeCloseTo(33 / 150);
+  expect((zero - Number(labels[4].getAttribute('y'))) / (zero - top)).toBeCloseTo(16 / 150, 6);
+  expect((Number(labels[6].getAttribute('y')) - zero) / (zero - top)).toBeCloseTo(16 / 150, 6);
+  await click(button('判定详情', panel));
+  expect(button('重算', panel).getAttribute('aria-selected')).toBe('true');
+  expect(button('Tap', panel).getAttribute('aria-expanded')).toBe('true');
+  expect(panel.textContent).toContain('Fast Perfect 2nd1');
   await click(button('记录', panel));
   expect(panel.textContent).toContain('Fast Perfect 2nd0');
   await click(button('重算', panel));
+  await click(button('散点图', panel));
   act(() => onResult(undefined));
   expect(panel.querySelector('[role=tablist]')).toBeNull();
+  expect(panel.querySelector('.score-scatter')).toBeNull();
   expect(panel.textContent).toContain('635 × 3 + 0 × 2 + 0 = 1905');
   expect(panel.textContent).not.toContain('1904');
 });
@@ -154,6 +180,7 @@ it('compares the original only after replay, exposing differences hidden by four
   const result: ReplayResult = {
     ...score.acc, dxScore: score.dxScore, comboState: score.comboState, frames: 5, inputs: 2, inputTimestampJudge: true,
     ...recordedJudgements({ tap: { perfect: 635 } })!,
+    timing: { start: 0, end: 0, points: [] },
   };
   const cells = () => [...page.querySelectorAll('.score-replay-diff tbody')]
     .map(group => [...group.querySelectorAll('th[scope=rowgroup], td')].map(cell => cell.textContent));
@@ -168,6 +195,10 @@ it('compares the original only after replay, exposing differences hidden by four
   act(() => onResult(result));
   expect(button('重算', page).getAttribute('aria-selected')).toBe('true');
   expect(page.querySelector('.score-judgements table')).not.toBeNull();
+  await click(button('散点图', page));
+  expect(page.textContent).toContain('本次回放没有可用的 Tap 或 Hold 头判数据。');
+  expect(page.querySelector('.score-scatter')).toBeNull();
+  await click(button('判定详情', page));
   await click(button('记录', page));
   expect(page.querySelector('.score-judgements table')).toBeNull();
   expect(page.textContent).toContain('本次游玩没有可用的判定明细。');

@@ -264,6 +264,42 @@ for (const size of ['desktop', 'mobile']) {
     expect(requests).toEqual([recordUrl]);
   });
 
+  test(`${size}: inspects Tap and Hold head deltas without seeking or reloading the replay`, async ({ page }) => {
+    const requests = await mockScores(page, language);
+    await page.goto('/score?id=' + recorded.id);
+    const panel = page.getByRole('region', { name: labels.Judgements });
+    const details = panel.getByRole('tab', { name: labels.Judgements, exact: true });
+    const scatter = panel.getByRole('tab', { name: labels.Scatter, exact: true });
+    const seek = page.locator('.majview-controls input[type="range"]');
+    await expect(seek).toBeEnabled();
+    await panel.getByRole('button', { name: 'Hold', exact: true }).click();
+    const position = await seek.inputValue();
+    await details.press('ArrowRight');
+    await expect(scatter).toBeFocused();
+    await expect(scatter).toHaveAttribute('aria-selected', 'true');
+    await expect(panel.getByRole('table')).toHaveCount(0);
+    await expect(panel.getByRole('tablist')).toHaveCount(1);
+    const plot = panel.getByRole('img', { name: labels.Scatter });
+    // Four taps landed, two star heads and a Hold. Exclude one missed Tap,
+    // the Touch, TouchHold and two Slide paths, even though they affect DX.
+    const hits = plot.locator('.score-scatter-points circle');
+    await expect(hits).toHaveCount(7);
+    await expect(plot.locator('text')).toHaveText(['0', '12']);
+    await expect(plot.locator('g.is-origin')).toHaveCount(0);
+    for (const [index, readout] of [[2, '3.500 s · Δ = -60 ms'], [3, '4.500 s · Δ = 0 ms'], [6, '12.000 s · Δ = +120 ms']] as const) {
+      if (size === 'mobile') await hits.nth(index).tap();
+      else await hits.nth(index).hover();
+      await expect(panel.locator('figcaption')).toContainText(readout);
+    }
+    await scatter.press('ArrowLeft');
+    await expect(details).toBeFocused();
+    await expect(panel.getByRole('button', { name: 'Hold', exact: true })).toHaveAttribute('aria-expanded', 'true');
+    await expect(panel.getByRole('tab', { name: labels.ReplayComputed })).toHaveAttribute('aria-selected', 'true');
+    await expect(seek).toHaveValue(position);
+    expect(requests).toEqual([recordUrl]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+
   test(`${size}: published Tap counts cannot change a replay computed from chart and IO`, async ({ page }) => {
     const requests = await mockScores(page, language);
     // Press times are exact, but the recorded mode uses delivery frames 20 ms late.
