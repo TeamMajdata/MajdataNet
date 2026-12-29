@@ -134,7 +134,7 @@ it('keeps the recorded and recalculated counts separate while switching and reco
   expect(panel.querySelectorAll('[role=tablist]')).toHaveLength(1);
   const plot = panel.querySelector('svg[role=img]')!;
   expect(panel.querySelector('figcaption')?.textContent).toBe('Δ (ms)');
-  expect([...panel.querySelectorAll('.score-scatter-legend span')].map(item => item.textContent))
+  expect([...panel.querySelectorAll('.score-scatter-legend button')].map(item => item.textContent))
     .toEqual(['Critical / Perfect', 'Great', 'Good']);
   expect([...plot.querySelectorAll('text')].map(label => label.textContent)).toEqual(['-00:30', '00:00', '00:30', '01:00']);
   expect(plot.querySelector('g.is-origin line')?.getAttribute('x1')).toBe('35%');
@@ -151,6 +151,20 @@ it('keeps the recorded and recalculated counts separate while switching and reco
   expect((zero - late) / (zero - top)).toBeCloseTo(33 / 150);
   expect((zero - Number(labels[4].getAttribute('y'))) / (zero - top)).toBeCloseTo(16 / 150, 6);
   expect((Number(labels[6].getAttribute('y')) - zero) / (zero - top)).toBeCloseTo(16 / 150, 6);
+  const visible = () => [...plot.querySelectorAll('.score-scatter-points circle')].map(dot => dot.getAttribute('class'));
+  const gold = button('Critical / Perfect', panel);
+  expect(gold.getAttribute('aria-pressed')).toBe('true');
+  await click(gold);
+  expect(gold.getAttribute('aria-pressed')).toBe('false');
+  expect(visible()).toEqual(['grade-good', 'grade-great']);
+  await click(button('Great', panel));
+  await click(button('Good', panel));
+  expect(visible()).toEqual([]);
+  expect(plot.querySelector('g.is-origin line')?.getAttribute('x1')).toBe('35%');
+  await click(gold);
+  expect(visible()).toEqual(['grade-perfect', 'grade-critical']);
+  await click(button('Good', panel));
+  expect(visible()).toEqual(['grade-good', 'grade-perfect', 'grade-critical']);
   await click(button('判定详情', panel));
   expect(button('重算', panel).getAttribute('aria-selected')).toBe('true');
   expect(button('Tap', panel).getAttribute('aria-expanded')).toBe('true');
@@ -159,6 +173,9 @@ it('keeps the recorded and recalculated counts separate while switching and reco
   expect(panel.textContent).toContain('Fast Perfect 2nd0');
   await click(button('重算', panel));
   await click(button('散点图', panel));
+  expect(button('Great', panel).getAttribute('aria-pressed')).toBe('false');
+  await click(button('Great', panel));
+  expect(panel.querySelectorAll('.score-scatter-points circle')).toHaveLength(4);
   act(() => onResult(undefined));
   expect(panel.querySelector('[role=tablist]')).toBeNull();
   expect(panel.querySelector('.score-scatter')).toBeNull();

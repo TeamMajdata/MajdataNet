@@ -217,9 +217,29 @@
 .score-dx-formula { display: flex; align-items: baseline; justify-content: flex-end; gap: .75rem; flex-wrap: wrap; padding: 1rem 1.25rem; font-size: .875rem; }
 .score-dx-formula > span:first-child { color: rgb(255 255 255 / 65%); font-size: .8125rem; }
 .score-dx-formula strong { font-size: 1.125rem; }
-.score-scatter-legend { display: flex; flex-wrap: wrap; gap: .5rem 1rem; font-size: .8125rem; }
-.score-scatter-legend span { display: flex; align-items: center; gap: .375rem; }
-.score-scatter-legend span::before { content: ''; width: .5rem; height: .5rem; border-radius: 50%; background: currentColor; }
+.score-scatter-legend { display: flex; flex-wrap: wrap; gap: .25rem; font-size: .8125rem; }
+.score-scatter-legend button {
+  display: flex;
+  align-items: center;
+  gap: .375rem;
+  min-height: 2.25rem;
+  padding-inline: .5rem;
+  border-radius: .5rem;
+  cursor: pointer;
+}
+.score-scatter-legend button::before {
+  content: '';
+  width: .5rem;
+  height: .5rem;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  background: currentColor;
+}
+.score-scatter-legend button[aria-pressed=false] { color: #96a4ba; text-decoration: line-through; }
+.score-scatter-legend button[aria-pressed=false]::before { background: transparent; }
+@media (hover: hover) {
+  .score-scatter-legend button:hover { background: rgb(255 255 255 / 7%); }
+}
 .score-scatter {
   border-top: 1px solid rgb(255 255 255 / 8%);
   padding: 1rem var(--action-space, 1.25rem) .875rem 1rem;
@@ -247,8 +267,8 @@
   .score-judgements [role=tab] { padding-inline: .625rem; font-size: .8125rem; }
   .score-judgements .score-view-tabs { gap: .875rem; }
   .score-judgements .score-view-tabs [role=tab] { font-size: .9375rem; }
-  .score-scatter-legend { gap: .5rem .75rem; font-size: .75rem; }
-  .score-scatter-legend span { gap: .25rem; }
+  .score-scatter-legend { font-size: .75rem; }
+  .score-scatter-legend button { gap: .25rem; padding-inline: .25rem; }
   .score-scatter { padding-left: .5rem; }
   .score-scatter-points circle { r: 2px; }
   .score-judgements :is(th, td) { padding: .75rem .25rem; font-size: .75rem; }

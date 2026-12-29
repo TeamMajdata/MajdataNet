@@ -1,4 +1,4 @@
-import { memo, useState, type PointerEvent } from 'react';
+import { memo, useMemo, useState, type PointerEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ReplayTiming } from '@majdata/majview';
 import { formatDuration } from '@/utils/simai';
@@ -38,11 +38,15 @@ const Points = memo(function Points({ points, start, duration }: Pick<ReplayTimi
   );
 });
 
-export default function ScoreScatter({ timing }: { timing: ReplayTiming }) {
+export default function ScoreScatter({ timing, hiddenBands }: { timing: ReplayTiming; hiddenBands: readonly Point['band'][] }) {
   const { t } = useTranslation();
   const [selected, setSelected] = useState<Point>();
-  const { start, end, points } = timing;
-  if (!points.length) return <p className="score-note px-4 sm:px-5 pb-5">{t('score/ScorePage.ScatterEmpty')}</p>;
+  const { start, end } = timing;
+  const points = useMemo(() => hiddenBands.length
+    ? timing.points.filter(point => !hiddenBands.includes(point.band))
+    : timing.points, [timing.points, hiddenBands]);
+  if (selected && hiddenBands.includes(selected.band)) setSelected(undefined);
+  if (!timing.points.length) return <p className="score-note px-4 sm:px-5 pb-5">{t('score/ScorePage.ScatterEmpty')}</p>;
 
   const duration = end - start || 1;
   const x = (time: number) => (time - start) / duration * 100 + '%';

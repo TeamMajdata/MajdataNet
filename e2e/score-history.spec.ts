@@ -285,7 +285,7 @@ for (const size of ['desktop', 'mobile']) {
     // the Touch, TouchHold and two Slide paths, even though they affect DX.
     const hits = plot.locator('.score-scatter-points circle');
     await expect(hits).toHaveCount(7);
-    const legend = panel.locator('.score-scatter-legend span');
+    const legend = panel.locator('.score-scatter-legend button');
     await expect(legend).toHaveText(['Critical / Perfect', 'Great', 'Good']);
     const [critical, perfect, great, good] = colors;
     expect(critical).toBe(perfect);
@@ -301,6 +301,17 @@ for (const size of ['desktop', 'mobile']) {
       else await hits.nth(index).hover();
       await expect(panel.locator('figcaption')).toContainText(readout);
     }
+    const goodToggle = panel.getByRole('button', { name: 'Good', exact: true });
+    if (size === 'mobile') await goodToggle.tap();
+    else await goodToggle.press('Space');
+    await expect(goodToggle).toHaveAttribute('aria-pressed', 'false');
+    await expect(hits).toHaveCount(6);
+    await expect(panel.locator('figcaption')).toHaveText('Δ (ms)');
+    await expect(plot.locator('circle.grade-good')).toHaveCount(0);
+    await goodToggle.click();
+    await expect(goodToggle).toHaveAttribute('aria-pressed', 'true');
+    await expect(hits).toHaveCount(7);
+    await expect(panel.locator('figcaption')).toHaveText('Δ (ms)');
     await scatter.press('ArrowLeft');
     await expect(details).toBeFocused();
     await expect(panel.getByRole('button', { name: 'Hold', exact: true })).toHaveAttribute('aria-expanded', 'true');
@@ -391,6 +402,12 @@ for (const size of ['desktop', 'mobile']) {
     const hits = page.locator('.score-scatter-points circle');
     await expect(hits).toHaveCount(96);
     expect(await hits.evaluateAll((dots, color) => dots.every(dot => getComputedStyle(dot).fill === color), perfect)).toBe(true);
+    const gold = page.getByRole('button', { name: 'Critical / Perfect', exact: true });
+    await gold.click();
+    await expect(hits).toHaveCount(0);
+    await expect(page.getByRole('img', { name: labels.Scatter })).toBeVisible();
+    await gold.click();
+    await expect(hits).toHaveCount(96);
     await expect(page.locator('.score-replay-meta dd')).toHaveText(['1,272', '192', labels.TimingFrame]);
     expect(requests).toEqual([recordUrl]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
